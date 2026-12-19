@@ -48,7 +48,6 @@ export function PlanView({
   runError,
   onRetry,
   onReportMore,
-  embed = false,
 }: {
   id: string;
   styleUrl: string | null;
@@ -56,8 +55,6 @@ export function PlanView({
   runError: string | null;
   onRetry: () => void;
   onReportMore: () => void;
-  /** Panel A of the /demo control room: summary, progress and feed only. */
-  embed?: boolean;
 }) {
   const { state, refresh, offset } = usePoll<PlanData>(`/api/donations/${encodeURIComponent(id)}`);
   const now = useServerNow(offset);
@@ -195,17 +192,11 @@ export function PlanView({
   const map = (
     <PlanMap data={state.data} styleUrl={styleUrl} className={cn("rounded-lg", desktop ? "h-[220px]" : "h-[200px]")} />
   );
-  const feedSteps = desktop || allSteps || embed ? steps : steps.slice(-PHONE_STEPS);
+  const feedSteps = desktop || allSteps ? steps : steps.slice(-PHONE_STEPS);
 
   return (
-    <main
-      className={
-        embed
-          ? "flex w-full flex-col gap-3 p-3.5"
-          : "mx-auto flex w-full max-w-[1168px] flex-col gap-5 px-5 pt-6 pb-10 lg:px-6 lg:pt-10"
-      }
-    >
-      {!embed && header}
+    <main className="mx-auto flex w-full max-w-[1168px] flex-col gap-5 px-5 pt-6 pb-10 lg:px-6 lg:pt-10">
+      {header}
 
       {runError && (
         <Notice tone="warn" title="The plan has not started" action={{ label: "Try again", onClick: onRetry }} role="alert">
@@ -303,18 +294,16 @@ export function PlanView({
         </div>
       ) : (
         <>
-          {!embed && (
-            <section className="flex flex-col gap-3" aria-label="Trips">
-              <SectionHeader title="Trips" right={tripsNote} />
-              {cards.map((trip, i) => (
-                <TripCard key={trips[i].assignmentId} trip={trip} />
-              ))}
-            </section>
-          )}
+          <section className="flex flex-col gap-3" aria-label="Trips">
+            <SectionHeader title="Trips" right={tripsNote} />
+            {cards.map((trip, i) => (
+              <TripCard key={trips[i].assignmentId} trip={trip} />
+            ))}
+          </section>
           <section className="flex flex-col gap-3" aria-label="What the agent is doing">
             <FeedHeader right="Live" />
             <StepFeed steps={feedSteps} waiting={waiting} />
-            {!embed && steps.length > PHONE_STEPS && (
+            {steps.length > PHONE_STEPS && (
               <button
                 type="button"
                 onClick={() => setAllSteps((v) => !v)}
@@ -324,7 +313,7 @@ export function PlanView({
               </button>
             )}
           </section>
-          {!embed && map}
+          {map}
         </>
       )}
     </main>

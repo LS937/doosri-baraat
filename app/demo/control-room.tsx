@@ -319,15 +319,9 @@ function StepCard({ n, step, state }: { n: number; step: StepView; state: CardSt
         )}
         {state !== "next" && step.links.length > 0 && (
           <div className="mt-2 flex flex-col gap-2">
-            {step.links.map((link, i) => (
+            {step.links.map((link) => (
               <div key={link.href + link.label} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <LinkButton
-                  href={link.href}
-                  external
-                  size={32}
-                  // One primary button per screen: the first link of the current step.
-                  kind={state === "current" && i === 0 ? "primary" : "secondary"}
-                >
+                <LinkButton href={link.href} external size={32} kind="primary">
                   {link.label}
                   <Icon name="chevronRight" size={14} color="currentColor" />
                 </LinkButton>

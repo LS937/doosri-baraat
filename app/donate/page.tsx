@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   title: "Report food · Doosri Baraat",
 };
 
-type Props = { searchParams: Promise<{ d?: string | string[]; embed?: string | string[] }> };
+type Props = { searchParams: Promise<{ d?: string | string[] }> };
 
 /** Caterer's page: describe the food, check the card, watch the plan. */
 export default async function DonatePage({ searchParams }: Props) {
-  const { d, embed } = await searchParams;
+  const { d } = await searchParams;
   // ?d=<donation id> keeps the plan on screen after a refresh.
   const id = typeof d === "string" && /^[\w-]{1,40}$/.test(d) ? d : null;
   // Demo time lives in the database. If it cannot be read, the page still
@@ -26,8 +26,6 @@ export default async function DonatePage({ searchParams }: Props) {
       styleUrl={mapStyleUrl()}
       demo={isDemoMode()}
       initialId={id}
-      // ?embed=1: panel A of the /demo control room.
-      embed={embed === "1"}
     />
   );
 }

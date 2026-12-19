@@ -9,11 +9,9 @@ export const metadata: Metadata = {
 
 type Props = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ embed?: string | string[] }>;
 };
 
-export default async function ShelterPage({ params, searchParams }: Props) {
-  const [{ token }, { embed }] = await Promise.all([params, searchParams]);
-  // ?embed=1: panel C of the /demo control room.
-  return <ShelterView token={token} embed={embed === "1"} />;
+export default async function ShelterPage({ params }: Props) {
+  const { token } = await params;
+  return <ShelterView token={token} />;
 }

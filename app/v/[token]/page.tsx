@@ -10,18 +10,15 @@ export const metadata: Metadata = {
 
 type Props = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ embed?: string | string[] }>;
 };
 
-export default async function VolunteerPage({ params, searchParams }: Props) {
-  const [{ token }, { embed }] = await Promise.all([params, searchParams]);
+export default async function VolunteerPage({ params }: Props) {
+  const { token } = await params;
   return (
     <VolunteerView
       token={token}
       styleUrl={mapStyleUrl()}
       coordinatorPhone={process.env.COORDINATOR_PHONE || null}
-      // ?embed=1: panel B of the /demo control room.
-      embed={embed === "1"}
     />
   );
 }
