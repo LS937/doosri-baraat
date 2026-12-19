@@ -47,3 +47,7 @@ next-env.d.ts
 
 # private build plan, kept on this machine only
 /PLAN.md
+
+# Private notes for the owner, kept on this machine only
+/docs/how-it-works.md
+/docs/ui-design-brief.md
