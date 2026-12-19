@@ -60,7 +60,7 @@ export async function assignTrip(
   if (!check.ok) {
     await addEvent(donationId, now, {
       type: "refused",
-      title: `Refused: ${volunteer.name} to ${shelter.name}`,
+      title: `Refused: ${volunteer.name} to ${shelter.area}`,
       detail: check.reason,
     });
     return check;
@@ -95,7 +95,7 @@ export async function assignTrip(
   await addEvent(donationId, now, {
     type: "assigned",
     title: `${input.servings} plates to ${shelter.area}: ${volunteer.name} offered pickup`,
-    detail: `${volunteer.name} is about ${minutesAway} min away. Estimated arrival at the shelter ${formatIst(check.trip.etaDelivery)}.`,
+    detail: `${volunteer.name} is about ${minutesAway} min away. Estimated arrival ${formatIst(check.trip.etaDelivery)}.`,
     data: {
       assignmentId: assignment.assignmentId,
       shelterId: shelter.shelterId,
@@ -166,7 +166,7 @@ export function makeTools(state: RunState) {
           title: `${options.length} shelter${options.length === 1 ? "" : "s"} can be reached in time`,
           detail: options
             .map((o) => `${o.shelter.area}: needs ${o.mealsStillNeeded}`)
-            .join(", "),
+            .join(" · "),
         });
         return {
           servingsLeftToPlace: servingsLeft(donation),

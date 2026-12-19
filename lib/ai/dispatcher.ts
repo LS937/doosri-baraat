@@ -60,7 +60,10 @@ export async function runDispatch(
     await addEvent(donationId, now, {
       type: "planning",
       title: replanReason ? "Making a new plan" : "Planning started",
-      detail: replanReason,
+      // The caterer sees this card: no internal ids (the model still gets them).
+      detail: replanReason
+        ? replanReason.replace(/ to [\w-]+\.$/, ".")
+        : `${donation.servings} plates of ${donation.items.join(" and ").toLowerCase()} from ${donation.pickupName}.`,
     });
 
     let planner: "ai" | "backup" = "backup";

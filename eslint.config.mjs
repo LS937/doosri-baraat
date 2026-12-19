@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     // Editor extension files, not ours
     ".github/modernize/**",
+    // Local browser-test output and scripts (gitignored)
+    ".playwright-mcp/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

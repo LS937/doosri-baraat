@@ -33,6 +33,7 @@ export function Notice({
   title,
   children,
   link,
+  action,
   className,
   role,
 }: {
@@ -40,6 +41,8 @@ export function Notice({
   title: ReactNode;
   children?: ReactNode;
   link?: { href: string; label: string };
+  /** A link-styled button that stays on the page. */
+  action?: { label: string; onClick: () => void };
   className?: string;
   role?: "status" | "alert";
 }) {
@@ -58,6 +61,15 @@ export function Notice({
           <a href={link.href} className="text-[13px] text-text-100" target="_blank" rel="noopener noreferrer">
             {link.label}
           </a>
+        )}
+        {action && (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className="cursor-pointer self-start text-left text-[13px] text-text-100 underline underline-offset-2"
+          >
+            {action.label}
+          </button>
         )}
       </div>
     </div>

@@ -24,7 +24,18 @@ export type MapPin = {
   /** Vehicle icon. */
   vehicle?: "car" | "scooter" | "van";
   label?: string;
+  /** Small text shown to the right of the pin ("Sector 19"). */
+  caption?: string;
   onClick?: () => void;
+};
+
+/** full: desktop, compact: phone artboards, mini: the small plan map on /donate. */
+export type PinSize = "full" | "compact" | "mini";
+
+const SIZES: Record<PinSize, { dot: number; shelter: number; icon: number; house: number; offset: number }> = {
+  full: { dot: 28, shelter: 36, icon: 14, house: 15, offset: 4 },
+  compact: { dot: 24, shelter: 30, icon: 12, house: 13, offset: 3 },
+  mini: { dot: 20, shelter: 24, icon: 11, house: 12, offset: 3 },
 };
 
 export type RouteState = "planned" | "moving" | "delivered" | "blocked";
@@ -62,8 +73,11 @@ const iconSvg = (paths: string, size: number, color: string) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
 /** Builds the pin's element. Sizes from the handoff; `compact` uses the phone artboards. */
-function pinElement(pin: MapPin, compact: boolean) {
+function pinElement(pin: MapPin, size: PinSize) {
+  const z = SIZES[size];
   const el = document.createElement(pin.onClick ? "button" : "div");
+  // No inline `position`: MapLibre's own class makes the marker absolute,
+  // which also anchors the caption below.
   const s = el.style;
   s.borderRadius = "50%";
   s.display = "grid";
@@ -82,27 +96,31 @@ function pinElement(pin: MapPin, compact: boolean) {
     el.setAttribute("aria-hidden", "true");
   }
   if (pin.kind === "venue") {
-    const size = compact ? 24 : 28;
-    s.width = s.height = `${size}px`;
+    s.width = s.height = `${z.dot}px`;
     s.background = "#E5A54B";
-    el.innerHTML = iconSvg(ICONS.box, compact ? 12 : 14, "#0A0A0A");
+    el.innerHTML = iconSvg(ICONS.box, z.icon, "#0A0A0A");
   } else if (pin.kind === "vehicle") {
-    const size = compact ? 24 : 28;
-    s.width = s.height = `${size}px`;
+    s.width = s.height = `${z.dot}px`;
     s.background = "#EDEDED";
-    el.innerHTML = iconSvg(pin.vehicle === "scooter" ? ICONS.scooter : ICONS.car, compact ? 13 : 15, "#0A0A0A");
+    el.innerHTML = iconSvg(pin.vehicle === "scooter" ? ICONS.scooter : ICONS.car, z.icon + 1, "#0A0A0A");
   } else {
-    const size = compact ? 30 : 36;
     const ring = pin.received ? "#62C073" : "#EDEDED";
-    s.width = s.height = `${size}px`;
+    s.width = s.height = `${z.shelter}px`;
     s.background = "#000";
     s.boxShadow = `0 0 0 1.5px ${ring}`;
     s.transition = "box-shadow 300ms";
     if (pin.approx) {
       s.outline = "1px dashed #8F8F8F";
-      s.outlineOffset = compact ? "3px" : "4px";
+      s.outlineOffset = `${z.offset}px`;
     }
-    el.innerHTML = iconSvg(ICONS.house, compact ? 13 : 15, ring);
+    el.innerHTML = iconSvg(ICONS.house, z.house, ring);
+  }
+  if (pin.caption) {
+    const cap = document.createElement("span");
+    cap.textContent = pin.caption;
+    cap.style.cssText =
+      "position:absolute;left:calc(100% + 8px);top:50%;transform:translateY(-50%);font-size:12px;line-height:16px;color:#A1A1A1;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none";
+    el.append(cap);
   }
   return el;
 }
@@ -121,7 +139,7 @@ function tagElement(tag: MapTag, compact: boolean) {
 }
 
 const pinKey = (pins: MapPin[]) =>
-  pins.map((p) => `${p.id}:${p.kind}:${p.lng}:${p.lat}:${p.approx}:${p.received}:${p.vehicle}`).join("|");
+  pins.map((p) => `${p.id}:${p.kind}:${p.lng}:${p.lat}:${p.approx}:${p.received}:${p.vehicle}:${p.caption}`).join("|");
 
 export function LiveMap({
   pins,
@@ -130,6 +148,7 @@ export function LiveMap({
   styleUrl,
   padding = { top: 40, right: 40, bottom: 40, left: 40 },
   compact = false,
+  mini = false,
   legend = false,
   attribution = "long",
   attributionBottom,
@@ -141,6 +160,8 @@ export function LiveMap({
   styleUrl?: string | null;
   padding?: { top: number; right: number; bottom: number; left: number };
   compact?: boolean;
+  /** Small pins for the plan map on /donate. */
+  mini?: boolean;
   legend?: boolean;
   attribution?: "short" | "long";
   attributionBottom?: number;
@@ -154,6 +175,7 @@ export function LiveMap({
   const [ready, setReady] = useState(false);
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
   const fittedFor = useRef("");
+  const size: PinSize = mini ? "mini" : compact ? "compact" : "full";
 
   // Create the map once.
   useEffect(() => {
@@ -199,7 +221,7 @@ export function LiveMap({
     if (!ready || !ml || !m) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = pins.map((pin) =>
-      new ml.Marker({ element: pinElement(pin, compact) }).setLngLat([pin.lng, pin.lat]).addTo(m),
+      new ml.Marker({ element: pinElement(pin, size) }).setLngLat([pin.lng, pin.lat]).addTo(m),
     );
     // Fit once per set of places, so polling does not fight the user's panning.
     const places = `${pins.map((p) => `${p.id}:${p.lng}:${p.lat}`).join("|")}#${JSON.stringify(padding)}`;
@@ -210,7 +232,7 @@ export function LiveMap({
       m.fitBounds(bounds, { padding, maxZoom: 14, duration: 0 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pinsKey stands for pins
-  }, [ready, pinsKey, compact, JSON.stringify(padding)]);
+  }, [ready, pinsKey, size, JSON.stringify(padding)]);
 
   const tagKey = tag ? `${tag.lng}:${tag.lat}:${tag.time}:${tag.text}` : "";
   useEffect(() => {

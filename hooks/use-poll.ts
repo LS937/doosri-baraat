@@ -13,12 +13,14 @@ export type PollState<T> =
   | { kind: "tooMany" }
   | { kind: "offline" };
 
-export function usePoll<T extends { now: string }>(url: string, intervalMs = 2500) {
+/** `url` null: nothing to poll yet. */
+export function usePoll<T extends { now: string }>(url: string | null, intervalMs = 2500) {
   const [state, setState] = useState<PollState<T>>({ kind: "loading" });
   const offset = useRef(0);
   const hasData = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (!url) return;
     try {
       const response = await fetch(url, { cache: "no-store" });
       if (response.status === 404) return setState({ kind: "notFound" });
@@ -39,6 +41,7 @@ export function usePoll<T extends { now: string }>(url: string, intervalMs = 250
   }, [url]);
 
   useEffect(() => {
+    if (!url) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const loop = async () => {
@@ -51,7 +54,7 @@ export function usePoll<T extends { now: string }>(url: string, intervalMs = 250
       stopped = true;
       clearTimeout(timer);
     };
-  }, [refresh, intervalMs]);
+  }, [url, refresh, intervalMs]);
 
   return { state, refresh, setState, offset };
 }
