@@ -2,24 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BoardMap } from "@/components/map/board-map";
-import { AppButton } from "@/components/ui/app-button";
+import { AppButton, LinkButton } from "@/components/ui/app-button";
 import { ToastView, useToast } from "@/components/ui/app-toast";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Glyph, Icon, Logo } from "@/components/ui/glyphs";
+import { Notice } from "@/components/ui/notice";
 import { TRIP_STATUS } from "@/components/ui/status-chip";
 import { StepFeed } from "@/components/ui/step-feed";
 import { DemoClock } from "@/components/ui/top-bar";
-import { useDesktop } from "@/hooks/use-desktop";
 import { usePoll, useServerNow } from "@/hooks/use-poll";
-import type { Board } from "@/lib/db/board";
 import type { AssignmentStatus, DonationStatus, Vehicle } from "@/lib/domain/types";
-import { hhmm } from "@/lib/ui/format";
+import { hhmm, itemsLabel } from "@/lib/ui/format";
 import { cn } from "@/lib/utils";
 
-// UI-HANDOFF.md: /demo. Four panels side by side: A Caterer, B Volunteer inbox,
-// C Shelter, D Map. Panels A–C show the real pages (?embed=1), so every button
-// here does exactly what the real page does.
+// /demo: a guided walk through the app, in the app's own order. Each step
+// opens a real page in a new tab; this page watches the data and turns the
+// step's ring green when it is done. The next step gets the white ring.
 
 type RoomTrip = {
   assignmentId: string;
@@ -34,48 +32,41 @@ type RoomTrip = {
 
 type RoomData = {
   now: string;
-  board: Board;
-  donation: { donationId: string; status: DonationStatus } | null;
+  donation: {
+    donationId: string;
+    status: DonationStatus;
+    servings: number;
+    items: string[];
+    pickupName: string;
+  } | null;
   trips: RoomTrip[];
   shelters: { shelterId: string; name: string; area: string; token: string }[];
 };
 
-type DonateStep = "describe" | "confirm" | "manual" | "plan";
-
-const STEPS = [
-  "Send the example message",
-  "Confirm",
-  "Watch the agent split the food",
-  "Make the first volunteer decline",
-  "Pick up, deliver, confirm received",
-];
+type StepLink = { label: string; href: string; meta?: ReactNode };
+type StepView = {
+  title: string;
+  text: ReactNode;
+  done: boolean;
+  /** One line under the title once the step is done. */
+  doneText?: string;
+  links: StepLink[];
+};
 
 /** Built so far. SNS (SMS) and EventBridge + Lambda join when they are built. */
 const AWS_PARTS = ["Amplify", "DynamoDB", "Amazon Location"];
 
-export function ControlRoom({ styleUrl }: { styleUrl: string | null }) {
-  const desktop = useDesktop();
+const ENDED: AssignmentStatus[] = ["DECLINED", "TIMED_OUT"];
+const ARRIVED: AssignmentStatus[] = ["DELIVERED", "RECEIVED"];
+
+export function ControlRoom() {
   const { state, refresh, offset } = usePoll<RoomData>("/api/demo");
   const now = useServerNow(offset);
   const { toast, show } = useToast();
   const data = state.kind === "ready" ? state.data : null;
-
-  const [run, setRun] = useState(0); // bumps on reset: reloads every panel
-  const [donateStep, setDonateStep] = useState<DonateStep>("describe");
-  const [stepsHidden, setStepsHidden] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-
-  // Panel A tells us which step the caterer is on.
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin) return;
-      if (e.data?.type === "doosri:donate-step") setDonateStep(e.data.step);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
 
   async function reset() {
     setResetOpen(false);
@@ -84,11 +75,7 @@ export function ControlRoom({ styleUrl }: { styleUrl: string | null }) {
       const response = await fetch("/api/demo/reset", { method: "POST" });
       if (response.status === 429) show("Too many resets. Please try again in a while.", "stop");
       else if (!response.ok) show("Could not reset the demo. Please try again.", "stop");
-      else {
-        setDonateStep("describe");
-        setRun((n) => n + 1);
-        show("Demo reset. The clock is back at 22:45.");
-      }
+      else show("Demo reset. The clock is back at 22:45.");
     } catch {
       show("Could not reach the server. Please try again.", "stop");
     } finally {
@@ -97,361 +84,265 @@ export function ControlRoom({ styleUrl }: { styleUrl: string | null }) {
     }
   }
 
-  const resetDialog = (
-    <ConfirmSheet
-      open={resetOpen}
-      title="Reset the demo?"
-      text={
-        <>
-          This restores all demo data and restarts the clock at <span className="font-mono">22:45</span>.
-          Donations, trips and confirmations from this run are cleared.
-        </>
-      }
-      confirmLabel="Reset demo"
-      cancelLabel="Cancel"
-      onCancel={() => setResetOpen(false)}
-      onConfirm={reset}
-    />
-  );
   const time = data ? hhmm(now.toISOString()) : undefined;
+  const steps = data ? buildSteps(data) : [];
+  const current = steps.findIndex((s) => !s.done);
+  const status = data?.donation?.status;
+  const allDone = status === "COMPLETED";
+  const stuck = status === "NEEDS_HUMAN" || status === "EXPIRED";
 
-  if (!desktop) {
-    return (
-      <>
-        <PhoneScreen data={data} time={time} resetting={resetting} onReset={() => setResetOpen(true)} />
-        {resetDialog}
-        <ToastView toast={toast} />
-      </>
-    );
-  }
-
-  const done = stepsDone(data, donateStep);
-  const current = done.findIndex((d) => !d);
+  const resetButton = (
+    <AppButton size={32} loading={resetting && "Resetting…"} onClick={() => setResetOpen(true)}>
+      Reset demo
+    </AppButton>
+  );
+  const howButton = (
+    <button type="button" onClick={() => setHowOpen(true)} className="cursor-pointer text-[13px] text-text-200 underline-offset-2 hover:text-text-100 hover:underline">
+      How the AI decides
+    </button>
+  );
 
   return (
-    <div className="flex h-dvh min-h-[720px] flex-col overflow-hidden">
-      <header className="flex h-14 flex-none items-center gap-3 border-b border-line-100 px-5">
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex h-[52px] flex-none items-center gap-3 border-b border-line-100 px-4 lg:h-14 lg:px-5">
         <Link href="/" className="flex items-center gap-2 text-[15px] font-medium no-underline">
           <Logo />
           Doosri Baraat
         </Link>
-        <span className="text-text-300">/</span>
-        <h1 className="m-0 text-[15px] font-medium">Control room</h1>
-        <span className="rounded-[3px] bg-bg-300 px-1.5 py-px text-[11px] font-medium text-text-200">Demo</span>
+        <span className="hidden text-text-300 lg:inline">/</span>
+        <span className="hidden text-[15px] font-medium lg:inline">Try the demo</span>
         <div className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setHowOpen(true)}
-          className="cursor-pointer text-[13px] text-text-200 hover:text-text-100"
-        >
-          How the AI decides
-        </button>
-        <div className="flex h-8 items-center gap-2 rounded-md bg-bg-100 pr-2.5 pl-1.5 text-[13px] shadow-ring" aria-label={`Demo time ${time ?? ""}`}>
-          <span className="rounded-[3px] bg-bg-300 px-[5px] py-px text-[11px] font-medium">Demo time</span>
-          <span className="font-mono text-[14px]">{time ?? "--:--"}</span>
-        </div>
-        <AppButton size={32} loading={resetting && "Resetting…"} onClick={() => setResetOpen(true)}>
-          Reset demo
-        </AppButton>
+        <span className="hidden lg:inline">{howButton}</span>
+        <DemoClock time={time} />
+        <span className="hidden lg:inline-flex">{resetButton}</span>
       </header>
 
-      {!stepsHidden && (
-        <nav aria-label="Demo steps" className="flex h-[52px] flex-none items-center gap-1.5 border-b border-line-100 px-5">
-          <span className="mr-2 text-[12px] font-medium text-text-300">Demo steps</span>
-          {STEPS.map((label, i) => (
-            <DemoStep key={label} n={i + 1} label={label} done={done[i]} current={i === current} />
-          ))}
-          <div className="flex-1" />
-          <button type="button" onClick={() => setStepsHidden(true)} className="cursor-pointer text-[12px] text-text-300 hover:text-text-100">
-            Hide
-          </button>
-        </nav>
-      )}
-
-      <main className="flex min-h-0 flex-1 gap-3 px-5 py-4">
-        <Panel letter="A" title="Caterer" path="/donate" grow={470}>
-          <CatererFrame data={data} run={run} />
-        </Panel>
-        {/* A new key on reset clears the rows picked by hand. */}
-        <Inbox key={`inbox-${run}`} data={data} run={run} />
-        <ShelterPanel key={`shelter-${run}`} data={data} run={run} />
-        <Panel letter="D" title="Live map" path="/" grow={554}>
-          <div className="flex min-h-0 flex-1 p-3.5">
-            {data ? (
-              <BoardMap board={data.board} styleUrl={styleUrl} className="flex-1 rounded-md" />
-            ) : (
-              <div className="flex-1 rounded-md bg-bg-000 shadow-group" />
-            )}
+      <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-5 px-5 pt-8 pb-12 lg:pt-12">
+        <div className="flex flex-col gap-2">
+          <h1 className="m-0 text-[24px] leading-[30px] font-medium tracking-[-0.03em] lg:text-[28px] lg:leading-[34px]">
+            One night, one donation
+          </h1>
+          <p className="m-0 text-[14px] leading-[21px] text-text-200">
+            Follow the steps in order. Each one opens a real page in a new tab: the caterer, a volunteer, a shelter.
+            Keep this page open: it ticks each step off as it happens. Every person and place here is demo data.
+          </p>
+          <div className="mt-1 flex items-center gap-4 lg:hidden">
+            {resetButton}
+            {howButton}
           </div>
-        </Panel>
+        </div>
+
+        {allDone && (
+          <Notice tone="ok" title={`All ${data?.donation?.servings ?? ""} plates delivered and received.`} role="status">
+            That is the whole story. Reset the demo to run it again.
+          </Notice>
+        )}
+        {stuck && (
+          <Notice tone="stop" title={status === "EXPIRED" ? "Safety window ended" : "Needs a person"} role="alert">
+            The agent stopped this donation and asked for a coordinator. Open the caterer page to see why, or reset the
+            demo to start again.
+          </Notice>
+        )}
+
+        {!data ? (
+          <div className="flex flex-col gap-3" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-[104px] rounded-lg bg-bg-100 shadow-group" />
+            ))}
+          </div>
+        ) : (
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {steps.map((step, i) => (
+              <StepCard key={step.title} n={i + 1} step={step} state={step.done ? "done" : i === current ? "current" : "next"} />
+            ))}
+            <StepCard
+              n={steps.length + 1}
+              state={allDone ? "current" : "next"}
+              step={{
+                title: "See it on the live map",
+                text: "The public map shows tonight's trips. Lines turn green as food arrives, and meals delivered goes up.",
+                done: false,
+                links: [{ label: "Open the live map", href: "/" }],
+              }}
+            />
+          </ol>
+        )}
       </main>
 
-      <footer className="flex h-9 flex-none items-center gap-4 border-t border-line-100 px-5 text-[12px] text-text-300">
+      <footer className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-100 px-5 py-2.5 text-[12px] text-text-300">
         <span className="font-medium text-text-200">Built on AWS</span>
         {AWS_PARTS.map((part) => (
           <span key={part}>{part}</span>
         ))}
         <div className="flex-1" />
         <span>AI: OpenAI GPT-4o mini · every rule checked by plain code</span>
-        {stepsHidden && (
-          <button type="button" onClick={() => setStepsHidden(false)} className="cursor-pointer text-text-200 underline underline-offset-2">
-            Show demo steps
-          </button>
-        )}
       </footer>
 
+      <ConfirmSheet
+        open={resetOpen}
+        title="Reset the demo?"
+        text={
+          <>
+            This restores all demo data and restarts the clock at <span className="font-mono">22:45</span>. Donations,
+            trips and confirmations from this run are cleared.
+          </>
+        }
+        confirmLabel="Reset demo"
+        cancelLabel="Cancel"
+        onCancel={() => setResetOpen(false)}
+        onConfirm={reset}
+      />
       {howOpen && <HowAiDrawer data={data} onClose={() => setHowOpen(false)} />}
-      {resetDialog}
       <ToastView toast={toast} />
     </div>
   );
 }
 
-/** Which of the five demo steps are done. */
-function stepsDone(data: RoomData | null, donateStep: DonateStep): boolean[] {
-  const donation = data?.donation ?? null;
-  const trips = data?.trips ?? [];
-  const sent = !!donation || donateStep !== "describe";
-  const confirmed = !!donation;
-  const planned = confirmed && trips.length > 0 && donation.status !== "PLANNING" && donation.status !== "CONFIRMED";
-  const declined = trips.some((t) => t.status === "DECLINED");
-  const finished = donation?.status === "COMPLETED";
-  return [sent, confirmed, planned, declined, finished];
-}
-
-function DemoStep({ n, label, done, current }: { n: number; label: string; done: boolean; current: boolean }) {
-  return (
-    <div
-      aria-current={current ? "step" : undefined}
-      className={cn(
-        "flex h-8 items-center gap-2 rounded-md pr-3 pl-2 text-[13px]",
-        current ? "bg-bg-200 text-text-100 shadow-[inset_0_0_0_1px_rgba(229,165,75,0.45)]" : "text-text-300",
-      )}
-    >
-      {done ? (
-        <span className="grid size-5 place-items-center rounded-full bg-text-300">
-          <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 12.5 4 4 8-9" fill="none" stroke="#0A0A0A" strokeWidth="2.6" strokeLinecap="round" />
-          </svg>
-        </span>
-      ) : (
-        <span
-          className={cn(
-            "grid size-5 place-items-center rounded-full text-[11px]",
-            current ? "bg-marigold font-semibold text-text-inverse" : "text-text-300 shadow-[inset_0_0_0_1px_var(--line-control)]",
-          )}
-        >
-          {n}
-        </span>
-      )}
-      {label}
-    </div>
+/** The app's own order: report, plan, reply, deliver, confirm. */
+function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
+  const live = trips.filter((t) => !ENDED.includes(t.status));
+  const offered = live.filter((t) => t.status === "OFFERED");
+  const placed = live.filter((t) => t.status !== "OFFERED").reduce((sum, t) => sum + t.servings, 0);
+  const refused = trips.filter((t) => ENDED.includes(t.status));
+  const planned = !!d && trips.length > 0 && d.status !== "PLANNING" && d.status !== "CONFIRMED";
+  const replied = planned && offered.length === 0 && placed >= (d?.servings ?? Infinity);
+  const delivered = replied && live.every((t) => ARRIVED.includes(t.status));
+  const tokenOf = (shelterId: string) => shelters.find((s) => s.shelterId === shelterId);
+  const tripMeta = (t: RoomTrip) => (
+    <span className="flex items-center gap-1.5">
+      <Glyph name={TRIP_STATUS[t.status].glyph} />
+      {TRIP_STATUS[t.status].label}
+    </span>
   );
-}
+  const plan = d ? `/donate?d=${encodeURIComponent(d.donationId)}` : "/donate";
 
-function Panel({
-  letter,
-  title,
-  path,
-  grow,
-  right,
-  children,
-}: {
-  letter: string;
-  title: string;
-  path: string;
-  /** Width at 1920 px. Narrower screens shrink every panel by the same share. */
-  grow: number;
-  right?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={`${letter}: ${title}`}
-      className="flex min-w-0 flex-col overflow-hidden rounded-lg bg-bg-100 shadow-[0_0_0_1px_var(--line-200)]"
-      style={{ flex: `${grow} 1 0px` }}
-    >
-      <div className="flex h-11 flex-none items-center gap-2.5 border-b border-line-100 px-3.5">
-        <span className="grid size-5 place-items-center rounded-sm bg-bg-300 font-mono text-[11px] font-medium">{letter}</span>
-        <h2 className="m-0 text-[14px] font-medium">{title}</h2>
-        <span className="truncate font-mono text-[12px] text-text-300">{path}</span>
-        <div className="flex-1" />
-        {right}
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-    </section>
-  );
-}
-
-/** A real page inside a panel. Same site, so it shares the session and the clock. */
-function Frame({ src, title }: { src: string; title: string }) {
-  return <iframe src={src} title={title} className="min-h-0 w-full flex-1 border-0 bg-bg-100" />;
-}
-
-function CatererFrame({ data, run }: { data: RoomData | null; run: number }) {
-  // Decide the address once per run: after that the page moves itself on.
-  const [src, setSrc] = useState<string | null>(null);
-  const runSeen = useRef(-1);
-  useEffect(() => {
-    if (!data || runSeen.current === run) return;
-    runSeen.current = run;
-    const id = run === 0 && data.donation?.status !== "COMPLETED" ? data.donation?.donationId : null;
-    setSrc(id ? `/donate?d=${encodeURIComponent(id)}&embed=1` : "/donate?embed=1");
-  }, [data, run]);
-  if (!src) return <div className="flex-1" />;
-  return <Frame key={`${run}-${src}`} src={src} title="Caterer: report food" />;
-}
-
-function Inbox({ data, run }: { data: RoomData | null; run: number }) {
-  const trips = data?.trips ?? [];
-  const replaced = trips.some((t) => t.status === "DECLINED" || t.status === "TIMED_OUT");
-  const isNew = (t: RoomTrip) => replaced && t.status === "OFFERED";
-  const newCount = trips.filter(isNew).length;
-
-  // Follow the newest offer unless someone picked a row by hand.
-  const [picked, setPicked] = useState<string | null>(null);
-  const newest = trips.find((t) => t.status === "OFFERED") ?? trips[0];
-  const selected = trips.find((t) => t.assignmentId === picked) ?? newest;
-  const lastNewest = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (newest?.assignmentId !== lastNewest.current) {
-      lastNewest.current = newest?.assignmentId;
-      setPicked(null);
-    }
-  }, [newest?.assignmentId]);
-
-  return (
-    <Panel
-      letter="B"
-      title="Volunteer inbox"
-      path="/v/[token]"
-      grow={430}
-      right={
-        newCount > 0 && (
-          <span className="rounded-[3px] bg-marigold px-1.5 py-px text-[11px] font-medium text-text-inverse">{newCount} new</span>
-        )
-      }
-    >
-      {trips.length === 0 ? (
-        <div className="p-3.5">
-          <EmptyBox icon="car" title="No offers yet" text="Offers appear here when the agent asks a volunteer." />
-        </div>
-      ) : (
+  return [
+    {
+      title: "Report the leftover food",
+      text: "Open the caterer page and tap the first example. The AI fills in a short form: check it, tick both boxes and confirm.",
+      done: !!d,
+      doneText: d ? `${d.servings} plates of ${itemsLabel(d.items).toLowerCase()} from ${d.pickupName}.` : undefined,
+      links: [{ label: "Open the caterer page", href: plan }],
+    },
+    {
+      title: "Watch the agent plan",
+      text: "On the caterer page, the agent checks the safety window, finds shelters that can take the food in time, and offers trips to volunteers.",
+      done: planned,
+      doneText: planned
+        ? `${trips.length} trip${trips.length === 1 ? "" : "s"} offered: ${trips
+            .map((t) => `${t.servings} plates to ${t.shelterArea}`)
+            .join(", ")}.`
+        : undefined,
+      links: [{ label: "Open the plan", href: plan }],
+    },
+    {
+      title: "A volunteer replies",
+      text: (
         <>
-          <div className="flex flex-none flex-col gap-3 p-3.5 pb-0">
-            <SubTitle title="Volunteers with offers" right={String(trips.length)} />
-            <ul className="m-0 list-none rounded-md bg-bg-000 p-1 shadow-group">
-              {trips.map((t) => (
-                <li key={t.assignmentId}>
-                  <InboxRow trip={t} isNew={isNew(t)} selected={t.assignmentId === selected?.assignmentId} onPick={() => setPicked(t.assignmentId)} />
-                </li>
-              ))}
-            </ul>
-            {selected && <SubTitle title={`${selected.volunteer.name}'s view`} right="same as /v/[token]" />}
-          </div>
-          {selected && (
-            <Frame key={`${run}-${selected.token}`} src={`/v/${encodeURIComponent(selected.token)}?embed=1`} title={`${selected.volunteer.name}'s trip`} />
-          )}
+          Open an offer. Press <q>Can&apos;t do it</q> to watch the agent re-plan and offer the trip to someone else, or
+          press <q>Accept trip</q>.
         </>
-      )}
-    </Panel>
-  );
+      ),
+      done: replied,
+      doneText: replied
+        ? refused.length
+          ? `${refused.map((t) => t.volunteer.name).join(" and ")} said no, so the agent found someone else. Every plate has a volunteer.`
+          : "Every plate has a volunteer."
+        : undefined,
+      links: offered.map((t) => ({
+        label: `Open ${t.volunteer.name}'s offer`,
+        href: `/v/${encodeURIComponent(t.token)}`,
+        meta: `${t.servings} plates → ${t.shelterArea}`,
+      })),
+    },
+    {
+      title: "Pick up and deliver",
+      text: "Open each volunteer's trip and press “Picked up”, then “Delivered”.",
+      done: delivered,
+      doneText: delivered ? "All the food reached the shelters." : undefined,
+      links: (replied ? live : []).map((t) => ({
+        label: `Open ${t.volunteer.name}'s trip`,
+        href: `/v/${encodeURIComponent(t.token)}`,
+        meta: tripMeta(t),
+      })),
+    },
+    {
+      title: "The shelter confirms",
+      text: "Each shelter has its own private link. Open it, count the plates and press “Confirm received”.",
+      done: d?.status === "COMPLETED",
+      doneText: d?.status === "COMPLETED" ? "Every shelter confirmed what it received." : undefined,
+      links: (delivered ? live : []).flatMap((t) => {
+        const shelter = tokenOf(t.shelterId);
+        return shelter
+          ? [{ label: `Open ${shelter.name}`, href: `/s/${encodeURIComponent(shelter.token)}`, meta: tripMeta(t) }]
+          : [];
+      }),
+    },
+  ];
 }
 
-function InboxRow({ trip, isNew, selected, onPick }: { trip: RoomTrip; isNew: boolean; selected: boolean; onPick: () => void }) {
-  const status = TRIP_STATUS[trip.status];
-  const faded = trip.status === "DECLINED" || trip.status === "TIMED_OUT";
+type CardState = "done" | "current" | "next";
+
+function StepCard({ n, step, state }: { n: number; step: StepView; state: CardState }) {
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      aria-pressed={selected}
+    <li
+      aria-current={state === "current" ? "step" : undefined}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left",
-        selected ? "bg-bg-200 shadow-[inset_0_0_0_1px_rgba(229,165,75,0.45)]" : "hover:bg-bg-100",
-        faded && !selected && "opacity-45",
+        "flex gap-4 rounded-lg bg-bg-100 p-4 transition-shadow duration-300 lg:p-5",
+        state === "done" && "shadow-ok",
+        state === "current" && "shadow-[0_0_0_1px_var(--text-100)]",
+        state === "next" && "shadow-group",
       )}
     >
-      <span className="grid size-8 flex-none place-items-center rounded-full bg-bg-300">
-        <Icon name={trip.volunteer.vehicle === "scooter" ? "scooter" : "car"} size={16} color="#A1A1A1" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-[14px] font-medium">
-          {trip.volunteer.name}
-          {isNew && <span className="rounded-[3px] bg-marigold px-1.5 py-px text-[11px] font-medium text-text-inverse">New offer</span>}
-        </span>
-        <span className="mt-px block text-[12px] text-text-200">
-          <span className="font-mono text-[14px]">{trip.servings}</span> plates → {trip.shelterArea}
-        </span>
-      </span>
-      <span className="flex items-center gap-1.5 text-[12px] text-text-200">
-        <Glyph name={status.glyph} />
-        {status.label}
-      </span>
-    </button>
-  );
-}
-
-function ShelterPanel({ data, run }: { data: RoomData | null; run: number }) {
-  const shelters = data?.shelters ?? [];
-  // Default: the shelter getting the most plates in this run, else Sector 19.
-  const biggest = [...(data?.trips ?? [])]
-    .filter((t) => t.status !== "DECLINED" && t.status !== "TIMED_OUT")
-    .sort((a, b) => b.servings - a.servings)[0]?.shelterId;
-  const [picked, setPicked] = useState<string | null>(null);
-  const chosen =
-    shelters.find((s) => s.shelterId === picked) ??
-    shelters.find((s) => s.shelterId === biggest) ??
-    shelters.find((s) => s.shelterId === "sector-19") ??
-    shelters[0];
-
-  return (
-    <Panel letter="C" title="Shelter" path="/s/[token]" grow={390}>
-      <div className="flex-none px-3.5 pt-3.5">
-        <label htmlFor="demo-shelter" className="sr-only">
-          Shelter to show
-        </label>
-        <div className="relative">
-          <select
-            id="demo-shelter"
-            value={chosen?.shelterId ?? ""}
-            onChange={(e) => setPicked(e.target.value)}
-            className="h-9 w-full cursor-pointer appearance-none rounded-md bg-bg-100 pr-9 pl-3 text-[14px] shadow-[inset_0_0_0_1px_var(--line-control)] outline-none"
-          >
-            {shelters.map((s) => (
-              <option key={s.shelterId} value={s.shelterId}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-            <Icon name="chevronDown" size={16} color="#8F8F8F" />
+      <span className="flex-none pt-px">
+        {state === "done" ? (
+          <span className="grid size-6 place-items-center">
+            <Glyph name="received" size={20} />
           </span>
-        </div>
+        ) : (
+          <span
+            className={cn(
+              "grid size-6 place-items-center rounded-full font-mono text-[12px]",
+              state === "current" ? "bg-marigold font-semibold text-text-inverse" : "text-text-300 shadow-[inset_0_0_0_1px_var(--line-control)]",
+            )}
+          >
+            {n}
+          </span>
+        )}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <h2 className={cn("m-0 text-[15px] leading-6 font-medium", state === "next" && "text-text-300")}>{step.title}</h2>
+        {state === "done" && step.doneText ? (
+          <p className="m-0 text-[14px] leading-[21px] text-text-200">{step.doneText}</p>
+        ) : (
+          <p className={cn("m-0 text-[14px] leading-[21px]", state === "next" ? "text-text-300" : "text-text-200")}>{step.text}</p>
+        )}
+        {state !== "next" && step.links.length > 0 && (
+          <div className="mt-2 flex flex-col gap-2">
+            {step.links.map((link, i) => (
+              <div key={link.href + link.label} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <LinkButton
+                  href={link.href}
+                  external
+                  size={32}
+                  // One primary button per screen: the first link of the current step.
+                  kind={state === "current" && i === 0 ? "primary" : "secondary"}
+                >
+                  {link.label}
+                  <Icon name="chevronRight" size={14} color="currentColor" />
+                </LinkButton>
+                {link.meta && <span className="text-[13px] text-text-200">{link.meta}</span>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      {chosen && <Frame key={`${run}-${chosen.token}`} src={`/s/${encodeURIComponent(chosen.token)}?embed=1`} title={`${chosen.name}: shelter staff`} />}
-    </Panel>
+    </li>
   );
 }
 
-function SubTitle({ title, right }: { title: string; right?: string }) {
-  return (
-    <div className="flex items-center text-[13px] font-medium">
-      <h3 className="m-0 text-[13px] font-medium">{title}</h3>
-      <div className="flex-1" />
-      {right && <span className="text-[12px] font-normal text-text-300">{right}</span>}
-    </div>
-  );
-}
-
-function EmptyBox({ icon, title, text }: { icon: "car" | "house"; title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center gap-1.5 rounded-lg bg-bg-000 px-4 py-7 text-center shadow-group">
-      <Icon name={icon} size={20} color="#8F8F8F" />
-      <div className="text-[14px] font-medium">{title}</div>
-      <div className="text-[13px] text-text-200">{text}</div>
-    </div>
-  );
+function SubTitle({ title }: { title: string }) {
+  return <h3 className="m-0 text-[13px] font-medium">{title}</h3>;
 }
 
 /** DemoHowAI: a 480 px drawer from the right. */
@@ -544,78 +435,4 @@ function useRefusalExample(donationId: string | null) {
     };
   }, [donationId]);
   return example;
-}
-
-/** DemoPhone: the control room needs a wide screen. */
-function PhoneScreen({
-  data,
-  time,
-  resetting,
-  onReset,
-}: {
-  data: RoomData | null;
-  time?: string;
-  resetting: boolean;
-  onReset: () => void;
-}) {
-  const trip = data?.trips.find((t) => t.status === "OFFERED") ?? data?.trips[0];
-  const shelter =
-    data?.shelters.find((s) => s.shelterId === trip?.shelterId) ?? data?.shelters.find((s) => s.shelterId === "sector-19");
-  const links: { label: string; title: string; href: string | null }[] = [
-    { label: "A · Caterer", title: "Report leftover food", href: "/donate" },
-    {
-      label: "B · Volunteer",
-      title: trip ? `${trip.volunteer.name}'s trip (demo link)` : "No trip yet: report food first",
-      href: trip ? `/v/${trip.token}` : null,
-    },
-    { label: "C · Shelter", title: shelter ? `${shelter.name} (demo link)` : "Shelter (demo link)", href: shelter ? `/s/${shelter.token}` : null },
-    { label: "D · Live map", title: "The city tonight", href: "/" },
-  ];
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex h-[52px] flex-none items-center gap-2.5 border-b border-line-100 px-4">
-        <Link href="/" className="flex items-center gap-2 text-[15px] font-medium no-underline">
-          <Logo />
-          Doosri Baraat
-        </Link>
-        <div className="flex-1" />
-        <DemoClock time={time} />
-      </header>
-      <main className="flex flex-col gap-4 px-5 py-8">
-        <h1 className="m-0 text-[24px] leading-[30px] font-medium tracking-[-0.03em]">The control room needs a wide screen</h1>
-        <p className="m-0 text-[14px] leading-[21px] text-text-200">
-          Open this page on a laptop or desktop to see all four views side by side. On a phone, you can open each view on its own.
-        </p>
-        <div className="rounded-md bg-bg-000 shadow-group">
-          {links.map((l, i) => {
-            const body = (
-              <>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-medium text-text-300">{l.label}</span>
-                  <span className="mt-0.5 block text-[15px]">{l.title}</span>
-                  <span className="mt-px block truncate text-[13px] text-text-200">{l.href ?? "—"}</span>
-                </span>
-                {l.href && <Icon name="chevronRight" size={16} color="#8F8F8F" />}
-              </>
-            );
-            return (
-              <div key={l.label}>
-                {i > 0 && <div className="h-px bg-line-100" />}
-                {l.href ? (
-                  <Link href={l.href} className="flex items-center gap-3 px-3.5 py-3 no-underline">
-                    {body}
-                  </Link>
-                ) : (
-                  <div className="flex items-center gap-3 px-3.5 py-3">{body}</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <AppButton size={48} full loading={resetting && "Resetting…"} onClick={onReset}>
-          Reset demo
-        </AppButton>
-      </main>
-    </div>
-  );
 }

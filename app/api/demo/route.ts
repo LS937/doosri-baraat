@@ -1,6 +1,7 @@
 import { listAssignments } from "@/lib/db/assignments";
 import { getBoard } from "@/lib/db/board";
 import { getNow } from "@/lib/db/clock";
+import { getDonation } from "@/lib/db/donations";
 import { listShelters, listVolunteers } from "@/lib/db/places";
 import { isDemoMode } from "@/lib/domain/clock";
 
@@ -21,14 +22,22 @@ export async function GET() {
   ]);
   // The control room follows the newest donation of tonight.
   const donation = [...board.venues].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
-  const trips = donation ? await listAssignments(donation.donationId) : [];
+  const [trips, full] = donation
+    ? await Promise.all([listAssignments(donation.donationId), getDonation(donation.donationId)])
+    : [[], undefined];
   const volunteerOf = new Map(volunteers.map((v) => [v.volunteerId, v]));
   const shelterOf = new Map(shelters.map((s) => [s.shelterId, s]));
 
   return Response.json({
     now: board.now,
     board,
-    donation: donation && { donationId: donation.donationId, status: donation.status },
+    donation: full && {
+      donationId: full.donationId,
+      status: full.status,
+      servings: full.servings,
+      items: full.items,
+      pickupName: full.pickupName,
+    },
     trips: trips
       // Newest offer first: a later reply-by time means a later offer.
       .sort((a, b) => b.respondBy.localeCompare(a.respondBy))
