@@ -31,6 +31,8 @@ export const LIMITS = {
   volunteerActionPerVisitorHour: 60,
   /** Meals-needed taps and "Confirm received" on the shelter page. */
   shelterActionPerVisitorHour: 120,
+  /** "Reset demo" wipes every table, so keep it rare. */
+  demoResetPerVisitorHour: 6,
   aiCallsPerDay: 300,
 } as const;
 

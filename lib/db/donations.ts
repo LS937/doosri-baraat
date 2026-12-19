@@ -1,6 +1,7 @@
 import {
   GetCommand,
   PutCommand,
+  ScanCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 import { addMinutes } from "@/lib/domain/clock";
@@ -14,6 +15,20 @@ export async function getDonation(donationId: string) {
     new GetCommand({ TableName: tables.donations, Key: { donationId } }),
   );
   return Item as Donation | undefined;
+}
+
+/** Every donation. The table is small (one night of demo data), so a scan is fine. */
+export async function listDonations() {
+  const items: Donation[] = [];
+  let start: Record<string, unknown> | undefined;
+  do {
+    const page = await db.send(
+      new ScanCommand({ TableName: tables.donations, ExclusiveStartKey: start }),
+    );
+    items.push(...((page.Items ?? []) as Donation[]));
+    start = page.LastEvaluatedKey;
+  } while (start);
+  return items;
 }
 
 export async function createDonation(donation: Donation) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppButton } from "@/components/ui/app-button";
 import {
   CheckGroup,
@@ -88,12 +88,15 @@ export function DonateView({
   styleUrl,
   demo,
   initialId,
+  embed = false,
 }: {
   venues: Venue[];
   serverNow: string;
   styleUrl: string | null;
   demo: boolean;
   initialId: string | null;
+  /** Inside the /demo control room: no top bar, and the room hears each step. */
+  embed?: boolean;
 }) {
   // Server time (demo time in demo mode), ticking in the browser. Before the
   // page is live in the browser, use the server's value so both renders match.
@@ -116,6 +119,16 @@ export function DonateView({
   const [runError, setRunError] = useState<string | null>(null);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  // The control room's step strip follows the caterer's step.
+  useEffect(() => {
+    if (embed && window.parent !== window) {
+      window.parent.postMessage({ type: "doosri:donate-step", step }, window.location.origin);
+    }
+  }, [embed, step]);
+
+  const here = (id: string | null) =>
+    `/donate${id ? `?d=${encodeURIComponent(id)}` : ""}${embed ? `${id ? "&" : "?"}embed=1` : ""}`;
 
   async function readIt(text = message) {
     if (reading || text.trim().length < 3) return;
@@ -205,7 +218,7 @@ export function DonateView({
       const data = await response.json().catch(() => ({}));
       if (response.status === 201 && data.donation) {
         const id: string = data.donation.donationId;
-        window.history.replaceState(null, "", `/donate?d=${encodeURIComponent(id)}`);
+        window.history.replaceState(null, "", here(id));
         setDonationId(id);
         setStep("plan");
         startPlan(id);
@@ -236,7 +249,7 @@ export function DonateView({
   }
 
   function reportMore() {
-    window.history.replaceState(null, "", "/donate");
+    window.history.replaceState(null, "", here(null));
     setDonationId(null);
     setMessage("");
     setDraft(null);
@@ -249,9 +262,10 @@ export function DonateView({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <TopBar time={live ? hhmm(now.toISOString()) : undefined} nav={PUBLIC_NAV} current="/donate" />
+      {!embed && <TopBar time={live ? hhmm(now.toISOString()) : undefined} nav={PUBLIC_NAV} current="/donate" />}
       {step === "plan" && donationId ? (
         <PlanView
+          embed={embed}
           id={donationId}
           styleUrl={styleUrl}
           demo={demo}
@@ -260,7 +274,7 @@ export function DonateView({
           onReportMore={reportMore}
         />
       ) : (
-        <main className="mx-auto w-full max-w-[1168px] px-5 pt-6 pb-10 lg:px-6 lg:pt-10">
+        <main className={embed ? "w-full p-3.5" : "mx-auto w-full max-w-[1168px] px-5 pt-6 pb-10 lg:px-6 lg:pt-10"}>
           {step === "describe" ? (
             <Describe
               message={message}

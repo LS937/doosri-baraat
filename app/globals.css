@@ -118,6 +118,8 @@
   html {
     @apply font-sans;
     color-scheme: dark;
+    /* Quiet scrollbars, mostly for the control room's panels. */
+    scrollbar-color: var(--bg-300) transparent;
   }
   body {
     background: var(--bg-000);

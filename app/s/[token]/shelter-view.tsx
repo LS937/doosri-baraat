@@ -55,14 +55,15 @@ const KEEP_RECEIVED_MINUTES = 15;
 const ORDER: AssignmentStatus[] = ["DELIVERED", "PICKED_UP", "ACCEPTED", "OFFERED", "RECEIVED"];
 
 const CARD_STATUS: Partial<Record<AssignmentStatus, { glyph: GlyphName; label: string }>> = {
-  OFFERED: { glyph: "waiting", label: "Waiting for a volunteer's reply" },
+  OFFERED: { glyph: "waiting", label: "Waiting for a volunteer to reply" },
   ACCEPTED: { glyph: "accepted", label: "Accepted · heading to pickup" },
   PICKED_UP: { glyph: "progress", label: "Food picked up · on the way" },
   DELIVERED: { glyph: "done", label: "Delivered · please confirm" },
   RECEIVED: { glyph: "received", label: "Received by shelter" },
 };
 
-export function ShelterView({ token }: { token: string }) {
+/** embed: panel C of the /demo control room (compact, no top bar). */
+export function ShelterView({ token, embed = false }: { token: string; embed?: boolean }) {
   const url = `/api/shelters/${encodeURIComponent(token)}`;
   const { state, refresh, offset } = usePoll<ShelterData>(url);
   const now = useServerNow(offset);
@@ -94,7 +95,7 @@ export function ShelterView({ token }: { token: string }) {
     }
   }
 
-  const bar = (time?: string) => <TopBar time={time} label="Shelter staff" />;
+  const bar = (time?: string) => (embed ? null : <TopBar time={time} label="Shelter staff" />);
 
   if (state.kind === "notFound")
     return (
@@ -145,6 +146,51 @@ export function ShelterView({ token }: { token: string }) {
     />
   );
   const totals = <Totals received={data.receivedTonight} onTheWay={data.onTheWay} />;
+  const tripList = (
+    <>
+      <SectionTitle title="Food on the way" note={embed ? undefined : "Updates by itself"} />
+      {current.length === 0 ? (
+        <EmptyCard embed={embed} />
+      ) : (
+        current.map((trip) => (
+          <TripCard
+            key={trip.assignmentId}
+            trip={trip}
+            now={now}
+            onConfirm={(servings) => post({ action: "received", assignmentId: trip.assignmentId, servings })}
+          />
+        ))
+      )}
+      {earlier.length > 0 && (
+        <>
+          <SectionTitle title="Received earlier tonight" />
+          {earlier.map((trip) => (
+            <EarlierRow key={trip.assignmentId} trip={trip} />
+          ))}
+        </>
+      )}
+    </>
+  );
+
+  if (embed)
+    return (
+      <Page>
+        <main className="flex flex-col gap-3 p-3.5">
+          <div className="flex flex-wrap gap-1.5">
+            {shelter.isDemoData && <Tag>Demo data</Tag>}
+            {shelter.isPinApproximate && <Tag>Approximate location</Tag>}
+          </div>
+          <CompactStats shelter={shelter} />
+          {problem && (
+            <Notice tone="warn" title="Not saved">
+              {problem}
+            </Notice>
+          )}
+          {tripList}
+        </main>
+        <ToastView toast={toast} />
+      </Page>
+    );
 
   return (
     <Page>
@@ -163,29 +209,7 @@ export function ShelterView({ token }: { token: string }) {
             {totals}
           </div>
           <div className="order-1 flex min-w-0 flex-col gap-3 lg:order-none lg:col-start-2 lg:row-start-1">
-            <SectionTitle title="Food on the way" note="Updates by itself" />
-            {current.length === 0 ? (
-              <EmptyCard />
-            ) : (
-              current.map((trip) => (
-                <TripCard
-                  key={trip.assignmentId}
-                  trip={trip}
-                  now={now}
-                  onConfirm={(servings) =>
-                    post({ action: "received", assignmentId: trip.assignmentId, servings })
-                  }
-                />
-              ))
-            )}
-            {earlier.length > 0 && (
-              <>
-                <SectionTitle title="Received earlier tonight" />
-                {earlier.map((trip) => (
-                  <EarlierRow key={trip.assignmentId} trip={trip} />
-                ))}
-              </>
-            )}
+            {tripList}
           </div>
         </div>
       </main>
@@ -326,6 +350,24 @@ function StepButton({
   );
 }
 
+function CompactStats({ shelter }: { shelter: ShelterData["shelter"] }) {
+  const cell = (value: ReactNode, label: string) => (
+    <div className="flex-1 px-3 py-2.5">
+      <div className="font-mono text-[20px] font-medium">{value}</div>
+      <div className="mt-0.5 text-[11px] text-text-300">{label}</div>
+    </div>
+  );
+  return (
+    <div className="flex rounded-md bg-bg-000 shadow-group">
+      {cell(shelter.mealsNeeded, "meals needed")}
+      <div className="w-px bg-line-100" />
+      {cell(shelter.mealsReserved, "promised")}
+      <div className="w-px bg-line-100" />
+      {cell(hhmm(shelter.acceptsUntil), "accepting until")}
+    </div>
+  );
+}
+
 function Totals({ received, onTheWay }: { received: number; onTheWay: number }) {
   const cell = (n: number, label: string) => (
     <div className="flex-1 px-3.5 py-3">
@@ -342,14 +384,14 @@ function Totals({ received, onTheWay }: { received: number; onTheWay: number }) 
   );
 }
 
-function EmptyCard() {
+function EmptyCard({ embed }: { embed?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-1.5 rounded-lg bg-bg-000 px-4 py-7 text-center shadow-group">
       <Icon name="house" size={20} color="#8F8F8F" />
       <div className="mt-1 text-[14px] font-medium">No food on the way right now.</div>
       <div className="max-w-[320px] text-[13px] text-text-200">
-        When a volunteer is bringing food here, it shows up on this page. Keep your meals-needed number up
-        to date.
+        When a volunteer is bringing food here, it shows up on this page.
+        {!embed && " Keep your meals-needed number up to date."}
       </div>
     </div>
   );

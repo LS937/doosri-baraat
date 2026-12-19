@@ -324,12 +324,14 @@ export function LiveMap({
   );
 }
 
-export function MapLegend({ className }: { className?: string }) {
+/** compact: the control room's map panel (190 px, shorter words). */
+export function MapLegend({ className, compact = false }: { className?: string; compact?: boolean }) {
   const row = "flex items-center gap-2.5";
   return (
     <div
       className={cn(
-        "absolute right-6 bottom-10 flex w-[200px] flex-col gap-2 rounded-lg bg-bg-100 px-3.5 py-3 text-[12px] text-text-200 shadow-float",
+        "absolute flex flex-col gap-2 rounded-lg bg-bg-100 px-3.5 py-3 text-[12px] text-text-200 shadow-float",
+        compact ? "right-3 bottom-7 w-[190px]" : "right-6 bottom-10 w-[200px]",
         className,
       )}
     >
@@ -340,11 +342,11 @@ export function MapLegend({ className }: { className?: string }) {
       </div>
       <div className={row}>
         <span className="size-3 rounded-full shadow-[inset_0_0_0_1.5px_#EDEDED]" />
-        Night shelter
+        {compact ? "Night shelter (approx. area)" : "Night shelter"}
       </div>
       <div className={row}>
         <span className="w-6 border-t-2 border-dotted border-text-300" />
-        Planned route
+        {compact ? "Planned" : "Planned route"}
       </div>
       <div className={row}>
         <span className="w-6 border-t-2 border-marigold" />

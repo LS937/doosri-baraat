@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function ShelterPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  return <ShelterView token={token} />;
+type Props = {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ embed?: string | string[] }>;
+};
+
+export default async function ShelterPage({ params, searchParams }: Props) {
+  const [{ token }, { embed }] = await Promise.all([params, searchParams]);
+  // ?embed=1: panel C of the /demo control room.
+  return <ShelterView token={token} embed={embed === "1"} />;
 }

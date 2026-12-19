@@ -65,10 +65,13 @@ export function VolunteerView({
   token,
   styleUrl,
   coordinatorPhone,
+  embed = false,
 }: {
   token: string;
   styleUrl: string | null;
   coordinatorPhone: string | null;
+  /** Panel B of the /demo control room: the trip card only, no top bar or map. */
+  embed?: boolean;
 }) {
   const url = `/api/assignments/${encodeURIComponent(token)}`;
   const { state, refresh, offset } = usePoll<JobData>(url);
@@ -122,7 +125,7 @@ export function VolunteerView({
     }
   }
 
-  const bar = (time?: string) => <TopBar time={time} label="Volunteer trip" />;
+  const bar = (time?: string) => (embed ? null : <TopBar time={time} label="Volunteer trip" />);
 
   if (state.kind === "notFound")
     return (
@@ -154,12 +157,12 @@ export function VolunteerView({
     <Page>
       {bar(data ? hhmm(now.toISOString()) : undefined)}
       <div className="relative flex flex-1 flex-col lg:min-h-0">
-        {data && screen ? (
+        {embed ? null : data && screen ? (
           <TripMap data={data} screen={screen} block={blockInfo} desktop={desktop} styleUrl={styleUrl} />
         ) : (
           <div className="h-[264px] flex-none bg-bg-100 lg:absolute lg:inset-0 lg:h-auto" />
         )}
-        <Panel>
+        <Panel embed={embed}>
           {!data || !screen ? (
             <Loading />
           ) : (
@@ -228,7 +231,8 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 /** Phone: a sheet over the bottom of the map. Desktop: a floating 420 px panel. */
-function Panel({ children }: { children: ReactNode }) {
+function Panel({ children, embed }: { children: ReactNode; embed?: boolean }) {
+  if (embed) return <section className="flex flex-1 flex-col gap-3 p-3.5">{children}</section>;
   return (
     <section
       className={cn(

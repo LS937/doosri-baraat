@@ -48,6 +48,7 @@ export function PlanView({
   runError,
   onRetry,
   onReportMore,
+  embed = false,
 }: {
   id: string;
   styleUrl: string | null;
@@ -55,6 +56,8 @@ export function PlanView({
   runError: string | null;
   onRetry: () => void;
   onReportMore: () => void;
+  /** Panel A of the /demo control room: summary, progress and feed only. */
+  embed?: boolean;
 }) {
   const { state, refresh, offset } = usePoll<PlanData>(`/api/donations/${encodeURIComponent(id)}`);
   const now = useServerNow(offset);
@@ -169,13 +172,18 @@ export function PlanView({
     .filter(Boolean)
     .join(" · ");
 
-  const countdown =
+  const done = donation.status === "COMPLETED";
+  const countdown = done ? (
+    <span className="text-text-200">done</span>
+  ) :
     left <= 0 ? (
       <span className="text-red">Safety window ended</span>
     ) : (
       <span className="text-marigold">{hoursMinutesLong(left)}{desktop ? " left" : ""}</span>
     );
-  const countdownIcon =
+  const countdownIcon = done ? (
+    <Icon name="shield" size={16} color="#A1A1A1" />
+  ) :
     left <= 0 ? (
       <Icon name="alert" size={16} color="#FF6166" />
     ) : left < 30 ? (
@@ -187,18 +195,32 @@ export function PlanView({
   const map = (
     <PlanMap data={state.data} styleUrl={styleUrl} className={cn("rounded-lg", desktop ? "h-[220px]" : "h-[200px]")} />
   );
-  const feedSteps = desktop || allSteps ? steps : steps.slice(-PHONE_STEPS);
+  const feedSteps = desktop || allSteps || embed ? steps : steps.slice(-PHONE_STEPS);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1168px] flex-col gap-5 px-5 pt-6 pb-10 lg:px-6 lg:pt-10">
-      {header}
+    <main
+      className={
+        embed
+          ? "flex w-full flex-col gap-3 p-3.5"
+          : "mx-auto flex w-full max-w-[1168px] flex-col gap-5 px-5 pt-6 pb-10 lg:px-6 lg:pt-10"
+      }
+    >
+      {!embed && header}
 
       {runError && (
         <Notice tone="warn" title="The plan has not started" action={{ label: "Try again", onClick: onRetry }} role="alert">
           {runError}
         </Notice>
       )}
-      {allPlaced && donation.status !== "NEEDS_HUMAN" && donation.status !== "EXPIRED" && (
+      {donation.status === "COMPLETED" ? (
+        <Notice tone="ok" title={`All ${donation.servings} plates delivered and received.`} role="status">
+          {trips
+            .filter((a) => a.status === "RECEIVED")
+            .map((a) => `${shelterOf(a.shelterId)?.area ?? "A shelter"} confirmed ${a.servingsReceived ?? a.servings}`)
+            .join(" · ")}
+          .
+        </Notice>
+      ) : allPlaced && donation.status !== "NEEDS_HUMAN" && donation.status !== "EXPIRED" && (
         <Notice tone="ok" title="All plates have a volunteer and a shelter." role="status">
           {doneLine}
         </Notice>
@@ -228,7 +250,7 @@ export function PlanView({
             {countdownIcon}
             <div>
               <div className="text-[12px] text-text-300">
-                Must reach a shelter by <Time className="text-text-300">{hhmm(limit.toISOString())}</Time>
+                {done ? "Reached shelters before" : "Must reach a shelter by"} <Time className="text-text-300">{hhmm(limit.toISOString())}</Time>
               </div>
               <div className="font-mono text-[16px]">{countdown}</div>
             </div>
@@ -253,7 +275,7 @@ export function PlanView({
           <div className="flex items-center gap-2 text-[13px]">
             {countdownIcon}
             <span>
-              Must reach a shelter by <Time className="text-text-100">{hhmm(limit.toISOString())}</Time>
+              {done ? "Reached shelters before" : "Must reach a shelter by"} <Time className="text-text-100">{hhmm(limit.toISOString())}</Time>
             </span>
             <div className="flex-1" />
             <span className="font-mono">{countdown}</span>
@@ -281,16 +303,18 @@ export function PlanView({
         </div>
       ) : (
         <>
-          <section className="flex flex-col gap-3" aria-label="Trips">
-            <SectionHeader title="Trips" right={tripsNote} />
-            {cards.map((trip, i) => (
-              <TripCard key={trips[i].assignmentId} trip={trip} />
-            ))}
-          </section>
+          {!embed && (
+            <section className="flex flex-col gap-3" aria-label="Trips">
+              <SectionHeader title="Trips" right={tripsNote} />
+              {cards.map((trip, i) => (
+                <TripCard key={trips[i].assignmentId} trip={trip} />
+              ))}
+            </section>
+          )}
           <section className="flex flex-col gap-3" aria-label="What the agent is doing">
             <FeedHeader right="Live" />
             <StepFeed steps={feedSteps} waiting={waiting} />
-            {steps.length > PHONE_STEPS && (
+            {!embed && steps.length > PHONE_STEPS && (
               <button
                 type="button"
                 onClick={() => setAllSteps((v) => !v)}
@@ -300,7 +324,7 @@ export function PlanView({
               </button>
             )}
           </section>
-          {map}
+          {!embed && map}
         </>
       )}
     </main>
