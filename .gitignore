@@ -48,6 +48,10 @@ next-env.d.ts
 # private build plan, kept on this machine only
 /PLAN.md
 
+# Private UI design hand-off and design files, kept on this machine only
+/UI-HANDOFF.md
+/design-reference/
+
 # Private notes for the owner, kept on this machine only
 /docs/how-it-works.md
 /docs/ui-design-brief.md
