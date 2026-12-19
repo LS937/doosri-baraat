@@ -55,12 +55,18 @@ export function NotFoundState() {
   );
 }
 
-export function NetworkState({ onRetry }: { onRetry: () => void }) {
+export function NetworkState({
+  onRetry,
+  text = "Check your internet connection. This page will keep trying by itself.",
+}: {
+  onRetry: () => void;
+  text?: string;
+}) {
   return (
     <Shell
       icon="wifiOff"
       title="We could not reach the server."
-      text="Check your internet connection. This page will keep trying by itself."
+      text={text}
       action={
         <AppButton size={48} full onClick={onRetry} className="lg:h-10 lg:w-auto">
           Retry now

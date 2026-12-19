@@ -10,7 +10,8 @@ import { Glyph, Icon, Logo } from "@/components/ui/glyphs";
 import { Notice } from "@/components/ui/notice";
 import { TRIP_STATUS } from "@/components/ui/status-chip";
 import { StepFeed } from "@/components/ui/step-feed";
-import { DemoClock } from "@/components/ui/top-bar";
+import { NetworkState, NotFoundState, TooManyState } from "@/components/ui/state-screen";
+import { DemoClock, PUBLIC_NAV, TopBar } from "@/components/ui/top-bar";
 import { usePoll, useServerNow } from "@/hooks/use-poll";
 import type { AssignmentStatus, DonationStatus, Vehicle } from "@/lib/domain/types";
 import { hhmm, itemsLabel } from "@/lib/ui/format";
@@ -83,6 +84,21 @@ export function ControlRoom() {
       await refresh();
       setResetting(false);
     }
+  }
+
+  if (state.kind === "notFound" || state.kind === "tooMany" || state.kind === "offline") {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <TopBar nav={PUBLIC_NAV} current="/demo" />
+        {state.kind === "notFound" ? (
+          <NotFoundState />
+        ) : state.kind === "tooMany" ? (
+          <TooManyState onRetry={refresh} />
+        ) : (
+          <NetworkState onRetry={refresh} />
+        )}
+      </div>
+    );
   }
 
   const time = data ? hhmm(now.toISOString()) : undefined;

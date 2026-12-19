@@ -62,7 +62,7 @@ export function HomeView({ styleUrl, demo }: { styleUrl: string | null; demo: bo
       className="absolute inset-0"
     />
   );
-  const loadingMap = !board && (
+  const loadingMap = !board && !problem && (
     <div className="pointer-events-none absolute top-1/2 left-1/2 translate-x-10 -translate-y-1/2 text-[13px] text-text-300">
       Loading the map…
     </div>
@@ -173,7 +173,7 @@ function Mono({ children, className }: { children: ReactNode; className?: string
 function ProblemNotice({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <Notice tone="warn" title={text} action={{ label: "Retry", onClick: onRetry }} role="alert">
-      The map shows the last update it received.
+      This page will keep trying by itself.
     </Notice>
   );
 }
