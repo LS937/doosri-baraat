@@ -135,9 +135,6 @@
     outline: 2px solid var(--blue);
     outline-offset: 2px;
   }
-  [lang="hi"] {
-    font-family: var(--font-devanagari), var(--font-geist), system-ui, sans-serif;
-  }
 }
 
 /* New feed cards: fade and slide in 4 px, 150 ms. */

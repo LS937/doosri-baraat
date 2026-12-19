@@ -9,13 +9,13 @@ import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { BigCheck, Glyph, Icon } from "@/components/ui/glyphs";
 import { DirectionsLink, Row, RowGroup, Time } from "@/components/ui/rows";
 import { NetworkState, NotFoundState, TooManyState } from "@/components/ui/state-screen";
-import { LanguageSwitch, TopBar } from "@/components/ui/top-bar";
+import { TopBar } from "@/components/ui/top-bar";
 import { useDesktop } from "@/hooks/use-desktop";
 import { usePoll, useServerNow } from "@/hooks/use-poll";
 import type { AssignmentStatus, DonationStatus, Vehicle } from "@/lib/domain/types";
 import { hhmm, hoursMinutes, itemsLabel, lowerFirst, minutesUntil, shortPlace } from "@/lib/ui/format";
 import { cn } from "@/lib/utils";
-import { words, type Lang, type Words } from "./words";
+import { w, type Words } from "./words";
 
 type Place = { name: string; address: string; lat: number; lng: number };
 
@@ -60,7 +60,6 @@ type Screen =
   | "expired"
   | "blocked";
 
-const LANG_KEY = "doosri-baraat-lang";
 
 export function VolunteerView({
   token,
@@ -77,23 +76,11 @@ export function VolunteerView({
   const desktop = useDesktop();
   const { toast, show } = useToast();
 
-  const [lang, setLang] = useState<Lang>("en");
   const [busy, setBusy] = useState<Action | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [blocked, setBlocked] = useState<Block | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem(LANG_KEY);
-    // Reading a saved choice after the first render, to match the server HTML.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved === "hi" || saved === "en") setLang(saved);
-  }, []);
-  const changeLang = (next: Lang) => {
-    setLang(next);
-    window.localStorage.setItem(LANG_KEY, next);
-  };
 
   useEffect(() => {
     if (!notice) return;
@@ -135,11 +122,7 @@ export function VolunteerView({
     }
   }
 
-  const bar = (time?: string) => (
-    <TopBar time={time} label="Volunteer trip">
-      <LanguageSwitch lang={lang} onChange={changeLang} />
-    </TopBar>
-  );
+  const bar = (time?: string) => <TopBar time={time} label="Volunteer trip" />;
 
   if (state.kind === "notFound")
     return (
@@ -164,7 +147,6 @@ export function VolunteerView({
     );
 
   const data = state.kind === "ready" ? state.data : null;
-  const w = words(lang);
   const screen = data ? screenFor(data, declining, blocked) : null;
   const blockInfo = blocked ?? data?.pickupBlocked ?? null;
 
@@ -177,14 +159,13 @@ export function VolunteerView({
         ) : (
           <div className="h-[264px] flex-none bg-bg-100 lg:absolute lg:inset-0 lg:h-auto" />
         )}
-        <Panel lang={screen === "offer" ? lang : "en"}>
+        <Panel>
           {!data || !screen ? (
             <Loading />
           ) : (
             <Content
               data={data}
               screen={screen}
-              w={screen === "offer" ? w : words("en")}
               now={now}
               busy={busy}
               block={blockInfo}
@@ -247,10 +228,9 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 /** Phone: a sheet over the bottom of the map. Desktop: a floating 420 px panel. */
-function Panel({ children, lang }: { children: ReactNode; lang: Lang }) {
+function Panel({ children }: { children: ReactNode }) {
   return (
     <section
-      lang={lang}
       className={cn(
         "relative z-10 -mt-7 flex min-h-[calc(100dvh-288px)] flex-1 flex-col gap-3 rounded-t-xl bg-bg-100 px-5 pt-2 pb-5",
         "shadow-[0_0_0_1px_rgba(255,255,255,0.14),0_-8px_24px_rgba(0,0,0,0.6)]",
@@ -378,7 +358,6 @@ function TripMap({
 function Content({
   data,
   screen,
-  w,
   now,
   busy,
   block,
@@ -390,7 +369,6 @@ function Content({
 }: {
   data: JobData;
   screen: Screen;
-  w: Words;
   now: Date;
   busy: Action | null;
   block: Block | null;
@@ -401,7 +379,6 @@ function Content({
   onDelivered: () => void;
 }) {
   const { job, pickup, drop, volunteer } = data;
-  const hi = w.lang === "hi";
   const firstName = volunteer?.name.split(" ")[0] ?? "";
   const shelterArea = drop?.area ?? "the shelter";
   const trip = `${pickup ? shortPlace(pickup.name) : "Pickup"} → ${shelterArea}`;
@@ -422,15 +399,9 @@ function Content({
       label={w.pickup}
       value={pickup.name}
       sub={
-        hi ? (
-          <>
-            {hhmm(pickup.readyAt)} तक तैयार · {w.pickupAt} <Time className="text-text-200">{hhmm(job.etaPickup)}</Time> {w.est}
-          </>
-        ) : (
-          <>
-            {w.ready} {hhmm(pickup.readyAt)} · {w.pickupAt} <Time className="text-text-200">{hhmm(job.etaPickup)}</Time> {w.est}
-          </>
-        )
+        <>
+          {w.ready} {hhmm(pickup.readyAt)} · {w.pickupAt} <Time className="text-text-200">{hhmm(job.etaPickup)}</Time> {w.est}
+        </>
       }
       right={<DirectionsLink lat={pickup.lat} lng={pickup.lng} label={w.directions} />}
     />
@@ -454,7 +425,7 @@ function Content({
       label={w.deadline}
       value={
         <>
-          {w.mustReach} <Time className="text-text-100">{hhmm(pickup.deliverBy)}</Time> {w.mustReachAfter}
+          {w.mustReach} <Time className="text-text-100">{hhmm(pickup.deliverBy)}</Time>
         </>
       }
       sub={w.withinWindow}
@@ -496,13 +467,13 @@ function Content({
             w.newTrip(firstName),
             <span className="flex items-center gap-1.5 text-marigold">
               <Icon name="clock" color="#E5A54B" />
-              {w.replyBy} <Time className="text-marigold">{hhmm(job.respondBy)}</Time> {w.replyByAfter}
+              {w.replyBy} <Time className="text-marigold">{hhmm(job.respondBy)}</Time>
             </span>,
           )}
           {plates}
           {job.reason && (
-            <div className="-mt-1 text-[14px] text-text-200" lang="en">
-              {hi ? job.reason : `${w.whyYou} ${lowerFirst(job.reason)}`}
+            <div className="-mt-1 text-[14px] text-text-200">
+              {w.whyYou} {lowerFirst(job.reason)}
             </div>
           )}
           <RowGroup>

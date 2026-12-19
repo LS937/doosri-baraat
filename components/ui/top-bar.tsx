@@ -40,7 +40,7 @@ export function TopBar({
   current?: string;
   /** Small grey text, e.g. "Shelter staff". Desktop only. */
   label?: string;
-  /** Extra controls on the right, before the clock (language switch). */
+  /** Extra controls on the right, before the clock. */
   children?: ReactNode;
   className?: string;
 }) {
@@ -83,35 +83,5 @@ export function TopBar({
       {children}
       <DemoClock time={time} />
     </header>
-  );
-}
-
-/** EN / हिंदी switch on the volunteer page. */
-export function LanguageSwitch({
-  lang,
-  onChange,
-}: {
-  lang: "en" | "hi";
-  onChange: (lang: "en" | "hi") => void;
-}) {
-  const option = (value: "en" | "hi", text: string) => (
-    <button
-      type="button"
-      lang={value}
-      aria-pressed={lang === value}
-      onClick={() => onChange(value)}
-      className={cn(
-        "h-6 cursor-pointer rounded-sm px-[9px] text-[12px]",
-        lang === value ? "bg-bg-300 text-text-100" : "bg-transparent text-text-200 hover:text-text-100",
-      )}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div className="flex rounded-md bg-bg-100 p-0.5 shadow-ring" role="group" aria-label="Language">
-      {option("en", "EN")}
-      {option("hi", "हिंदी")}
-    </div>
   );
 }

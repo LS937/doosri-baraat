@@ -1,13 +1,9 @@
-// Volunteer page text. English for every state; Hindi for the offer screen,
-// which is the only Hindi screen in the design (HindiOffer). Names, places,
-// food items and the agent's reason come from the data and stay as written.
-
-export type Lang = "en" | "hi";
+// Volunteer page text. English only for now: Hindi was cut on 19 Dec 2026
+// (the design had it for one screen only) and may come back later.
 
 const en = {
   newTrip: (name: string) => `New trip for you, ${name}`,
   replyBy: "Reply by",
-  replyByAfter: "",
   plates: "plates",
   veg: "Veg",
   nonVeg: "Non-veg",
@@ -21,7 +17,6 @@ const en = {
   arrival: "Arrival",
   deadline: "Deadline",
   mustReach: "Must reach the shelter by",
-  mustReachAfter: "",
   withinWindow: "Within the safety window",
   directions: "Directions",
   accept: "Accept trip",
@@ -40,33 +35,6 @@ const en = {
   handOver: "Hand the food to the shelter staff. They will count the plates and confirm.",
 };
 
-const hi: Partial<typeof en> = {
-  newTrip: (name: string) => `${name}, आपके लिए नई ट्रिप`,
-  replyBy: "",
-  replyByAfter: "तक जवाब दें",
-  plates: "प्लेट",
-  veg: "शाकाहारी",
-  nonVeg: "मांसाहारी",
-  whyYou: "",
-  pickup: "पिकअप",
-  ready: "",
-  pickupAt: "पिकअप",
-  est: "अनुमानित",
-  drop: "पहुँचाना",
-  approx: "अनुमानित जगह",
-  arrival: "पहुँच",
-  deadline: "समय सीमा",
-  mustReach: "",
-  mustReachAfter: "तक रैन बसेरे पहुँचाना है",
-  withinWindow: "सुरक्षित समय के अंदर",
-  directions: "रास्ता",
-  accept: "ट्रिप स्वीकार करें",
-  cantDo: "यह ट्रिप नहीं हो पाएगी",
-};
+export type Words = typeof en;
 
-export type Words = typeof en & { lang: Lang };
-
-/** Hindi where the design has it, English everywhere else. */
-export function words(lang: Lang): Words {
-  return { ...en, ...(lang === "hi" ? hi : {}), lang };
-}
+export const w: Words = en;
