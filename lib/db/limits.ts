@@ -39,13 +39,14 @@ async function take(name: string, max: number, windowSeconds: number) {
   }
 }
 
-export type LimitedAction = "intake" | "plan" | "donation" | "volunteerAction";
+export type LimitedAction = "intake" | "plan" | "donation" | "volunteerAction" | "shelterAction";
 
 const perHour: Record<LimitedAction, number> = {
   intake: LIMITS.intakePerVisitorHour,
   plan: LIMITS.planPerVisitorHour,
   donation: LIMITS.donationPerVisitorHour,
   volunteerAction: LIMITS.volunteerActionPerVisitorHour,
+  shelterAction: LIMITS.shelterActionPerVisitorHour,
 };
 
 /** Never store raw IP addresses: keep a salted hash only. */

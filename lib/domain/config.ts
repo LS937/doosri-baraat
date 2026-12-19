@@ -29,6 +29,8 @@ export const LIMITS = {
   planPerVisitorHour: 10,
   donationPerVisitorHour: 10,
   volunteerActionPerVisitorHour: 60,
+  /** Meals-needed taps and "Confirm received" on the shelter page. */
+  shelterActionPerVisitorHour: 120,
   aiCallsPerDay: 300,
 } as const;
 

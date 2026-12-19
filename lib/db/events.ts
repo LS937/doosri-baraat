@@ -21,6 +21,7 @@ export type EventType =
   | "picked_up"
   | "pickup_blocked"
   | "delivered"
+  | "received"
   | "error";
 
 export type AppEvent = {

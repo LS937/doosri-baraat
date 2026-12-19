@@ -20,13 +20,14 @@ export type StepType =
   | "picked_up"
   | "pickup_blocked"
   | "delivered"
+  | "received"
   | "escalated"
   | "error";
 
 export type Step = { key: string; type: StepType; title: string; detail?: string; time: string };
 
 /** Types whose title is 500 weight. */
-const STRONG = new Set<StepType>(["assigned", "planned", "accepted", "declined", "pickup_blocked", "delivered"]);
+const STRONG = new Set<StepType>(["assigned", "planned", "accepted", "declined", "pickup_blocked", "delivered", "received"]);
 
 function StepIcon({ step }: { step: Step }) {
   switch (step.type) {
@@ -56,6 +57,7 @@ function StepIcon({ step }: { step: Step }) {
     case "planned":
     case "accepted":
     case "delivered":
+    case "received":
       return <Glyph name="received" />;
     case "declined":
       return <Icon name="alert" size={14} color="#E5A54B" />;
