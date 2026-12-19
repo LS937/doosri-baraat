@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppButton, LinkButton } from "@/components/ui/app-button";
+import { AppButton, LinkButton, buttonClass } from "@/components/ui/app-button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToastView, useToast } from "@/components/ui/app-toast";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
 import { Glyph, Icon, Logo } from "@/components/ui/glyphs";
@@ -104,6 +105,8 @@ export function ControlRoom() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* Top bar and the live-map strip stay on screen while the steps scroll. */}
+      <div className="sticky top-0 z-20 bg-bg-000">
       <header className="flex h-[52px] flex-none items-center gap-3 border-b border-line-100 px-4 lg:h-14 lg:px-5">
         <Link href="/" className="flex items-center gap-2 text-[15px] font-medium no-underline">
           <Logo />
@@ -116,6 +119,23 @@ export function ControlRoom() {
         <DemoClock time={time} />
         <span className="hidden lg:inline-flex">{resetButton}</span>
       </header>
+      <div className="border-b border-line-100">
+        <div className="mx-auto flex h-12 w-full max-w-[720px] items-center gap-3 px-5">
+          <span className="text-[13px] text-text-200">
+            {data ? (
+              <>
+                <span className="font-mono text-[14px] text-text-100">{steps.filter((s) => s.done).length}</span> of{" "}
+                <span className="font-mono text-[14px] text-text-100">{steps.length}</span> steps done
+              </>
+            ) : (
+              "Loading the demo…"
+            )}
+          </span>
+          <div className="flex-1" />
+          <LiveMapButton />
+        </div>
+      </div>
+      </div>
 
       <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-5 px-5 pt-8 pb-12 lg:pt-12">
         <div className="flex flex-col gap-2">
@@ -155,16 +175,6 @@ export function ControlRoom() {
             {steps.map((step, i) => (
               <StepCard key={step.title} n={i + 1} step={step} state={step.done ? "done" : i === current ? "current" : "next"} />
             ))}
-            <StepCard
-              n={steps.length + 1}
-              state={allDone ? "current" : "next"}
-              step={{
-                title: "See it on the live map",
-                text: "The public map shows tonight's trips. Lines turn green as food arrives, and meals delivered goes up.",
-                done: false,
-                links: [{ label: "Open the live map", href: "/" }],
-              }}
-            />
           </ol>
         )}
       </main>
@@ -279,6 +289,26 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
       }),
     },
   ];
+}
+
+/** Opens the public live map in a new tab; the tooltip says what it shows. */
+function LiveMapButton() {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <a href="/" target="_blank" rel="noopener noreferrer" className={buttonClass({ kind: "primary", size: 32 })} />
+        }
+      >
+        View live map
+        <Icon name="chevronRight" size={14} color="currentColor" />
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end" className="max-w-[260px] text-[12px] leading-[17px]">
+        Opens the public map in a new tab: tonight&apos;s pickups, shelters and every trip, updating live. Lines turn
+        green as food arrives.
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 type CardState = "done" | "current" | "next";
