@@ -2,7 +2,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, Marker, StyleSpecification } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 // MapLibre + Amazon Location, dark style (UI-HANDOFF.md section 5.8).
@@ -21,6 +22,8 @@ export type MapPin = {
   approx?: boolean;
   /** Shelter: ring turns green when food was received. */
   received?: boolean;
+  /** Shelter: the one whose popup is open. */
+  selected?: boolean;
   /** Vehicle icon. */
   vehicle?: "car" | "scooter" | "van";
   label?: string;
@@ -48,6 +51,9 @@ export type MapRoute = {
 };
 
 export type MapTag = { lng: number; lat: number; time: string; text: string };
+
+/** A card that sits on the map next to a place and moves with it (the shelter popup). */
+export type MapOverlay = { key: string; lng: number; lat: number; content: ReactNode };
 
 const ROUTE_PAINT: Record<RouteState, { color: string; width: number; dash: number[] }> = {
   planned: { color: "#8F8F8F", width: 3, dash: [0.01, 2.7] },
@@ -106,8 +112,8 @@ function pinElement(pin: MapPin, size: PinSize) {
   } else {
     const ring = pin.received ? "#62C073" : "#EDEDED";
     s.width = s.height = `${z.shelter}px`;
-    s.background = "#000";
-    s.boxShadow = `0 0 0 1.5px ${ring}`;
+    s.background = pin.selected ? "#1F1F1F" : "#000";
+    s.boxShadow = `0 0 0 ${pin.selected ? 2 : 1.5}px ${ring}`;
     s.transition = "box-shadow 300ms";
     if (pin.approx) {
       s.outline = "1px dashed #8F8F8F";
@@ -139,7 +145,7 @@ function tagElement(tag: MapTag, compact: boolean) {
 }
 
 const pinKey = (pins: MapPin[]) =>
-  pins.map((p) => `${p.id}:${p.kind}:${p.lng}:${p.lat}:${p.approx}:${p.received}:${p.vehicle}:${p.caption}`).join("|");
+  pins.map((p) => `${p.id}:${p.kind}:${p.lng}:${p.lat}:${p.approx}:${p.received}:${p.selected}:${p.vehicle}:${p.caption}`).join("|");
 
 export function LiveMap({
   pins,
@@ -152,11 +158,16 @@ export function LiveMap({
   legend = false,
   attribution = "long",
   attributionBottom,
+  overlay,
+  onMapClick,
   className,
 }: {
   pins: MapPin[];
   routes: MapRoute[];
   tag?: MapTag | null;
+  overlay?: MapOverlay | null;
+  /** A click on the map itself, not on a pin. */
+  onMapClick?: () => void;
   styleUrl?: string | null;
   padding?: { top: number; right: number; bottom: number; left: number };
   compact?: boolean;
@@ -251,6 +262,40 @@ export function LiveMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tagKey stands for tag
   }, [ready, tagKey, compact]);
 
+  // The overlay card: a marker whose element React fills through a portal.
+  const [overlayEl, setOverlayEl] = useState<HTMLDivElement | null>(null);
+  const overlayKey = overlay ? `${overlay.key}:${overlay.lng}:${overlay.lat}` : "";
+  useEffect(() => {
+    const ml = lib.current;
+    const m = map.current;
+    if (!ready || !ml || !m || !overlay) return;
+    const el = document.createElement("div");
+    el.style.zIndex = "5";
+    const marker = new ml.Marker({ element: el, anchor: "top-left", offset: [24, 24] })
+      .setLngLat([overlay.lng, overlay.lat])
+      .addTo(m);
+    setOverlayEl(el);
+    return () => {
+      marker.remove();
+      setOverlayEl(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- overlayKey stands for overlay
+  }, [ready, overlayKey]);
+
+  const clickRef = useRef(onMapClick);
+  useEffect(() => {
+    clickRef.current = onMapClick;
+  });
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const onClick = () => clickRef.current?.();
+    m.on("click", onClick);
+    return () => {
+      m.off("click", onClick);
+    };
+  }, [ready]);
+
   // Routes: one layer each, so a colour change can transition over 300 ms.
   const routesKey = routes.map((r) => `${r.id}:${r.state}:${r.from.lng}:${r.from.lat}:${r.to.lng}:${r.to.lat}`).join("|");
   useEffect(() => {
@@ -309,6 +354,7 @@ export function LiveMap({
       {/* MapLibre makes its container position: relative, so size it directly. */}
       <div ref={box} className="!absolute inset-0 h-full w-full" />
       {legend && <MapLegend />}
+      {overlay && overlayEl && createPortal(overlay.content, overlayEl)}
       <div
         className={cn(
           "pointer-events-none absolute text-text-300",

@@ -1,23 +1,13 @@
-"use client";
-
 import type { Board } from "@/lib/db/board";
-import { cn } from "@/lib/utils";
-import { LiveMap, MapLegend, type MapPin, type MapRoute } from "./live-map";
+import type { MapPin, MapRoute } from "./live-map";
 
-// Tonight's whole city from GET /api/board: venues, every shelter, and each
-// live trip's line. Used by the control room's map panel (and the home page).
+// Tonight's whole city from GET /api/board, as map pins and lines: venues,
+// every shelter, and each live trip's line (the home page's live map).
 
-export function BoardMap({
-  board,
-  styleUrl,
-  compact = true,
-  className,
-}: {
-  board: Board;
-  styleUrl: string | null;
-  compact?: boolean;
-  className?: string;
-}) {
+export function boardLayers(
+  board: Board,
+  { selected, onShelter }: { selected?: string | null; onShelter?: (shelterId: string) => void } = {},
+) {
   const pins: MapPin[] = [];
   const routes: MapRoute[] = [];
   const venueOf = new Map(board.venues.map((v) => [v.donationId, v]));
@@ -34,8 +24,10 @@ export function BoardMap({
       lat: s.lat,
       approx: s.isPinApproximate,
       received: s.deliveredTonight > 0,
+      selected: s.shelterId === selected,
       caption: s.area,
-      label: s.name,
+      label: `${s.name}: show details`,
+      onClick: onShelter && (() => onShelter(s.shelterId)),
     });
   }
   board.trips.forEach((t, i) => {
@@ -54,33 +46,5 @@ export function BoardMap({
         t.status === "PICKED_UP" ? "moving" : t.status === "DELIVERED" || t.status === "RECEIVED" ? "delivered" : "planned",
     });
   });
-
-  const { totals } = board;
-  const stat = (n: number, label: string) => (
-    <div className="bg-bg-100 px-3 py-2">
-      <div className="font-mono text-[18px] font-medium">{n}</div>
-      <div className="text-[11px] text-text-300">{label}</div>
-    </div>
-  );
-
-  return (
-    <div className={cn("relative overflow-hidden", className)}>
-      <LiveMap
-        pins={pins}
-        routes={routes}
-        styleUrl={styleUrl}
-        compact={compact}
-        attribution="long"
-        attributionBottom={8}
-        padding={{ top: 90, right: 120, bottom: 60, left: 40 }}
-        className="absolute inset-0 rounded-md shadow-[inset_0_0_0_1px_var(--line-100)]"
-      />
-      <div className="absolute top-3 left-3 flex gap-px overflow-hidden rounded-lg bg-bg-100 shadow-float">
-        {stat(totals.mealsDelivered, "meals delivered")}
-        {stat(totals.tripsActive, "trips active")}
-        {stat(totals.sheltersReached, "shelters reached")}
-      </div>
-      <MapLegend compact />
-    </div>
-  );
+  return { pins, routes };
 }

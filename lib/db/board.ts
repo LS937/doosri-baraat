@@ -36,12 +36,25 @@ export async function getBoard(now: Date) {
     receivedAt.set(t.shelterId, (receivedAt.get(t.shelterId) ?? 0) + (t.servingsReceived ?? t.servings));
   }
 
+  // Volunteers asked for the same slice (same donation and shelter), so the
+  // map can say "Asked 2 volunteers" while it waits for a reply.
+  const askedFor = new Map<string, number>();
+  for (const t of trips) {
+    if (t.status === "OFFERED" || t.status === "DECLINED" || t.status === "TIMED_OUT") {
+      const key = `${t.donationId}:${t.shelterId}`;
+      askedFor.set(key, (askedFor.get(key) ?? 0) + 1);
+    }
+  }
+
   return {
     now: now.toISOString(),
     totals: {
       mealsDelivered: delivered.reduce((sum, t) => sum + (t.servingsReceived ?? t.servings), 0),
       tripsActive: live.filter((t) => ACTIVE.includes(t.status)).length,
       sheltersReached: receivedAt.size,
+      /** Still taking food now. */
+      sheltersOpen: shelters.filter((s) => new Date(s.acceptsUntil) > now && s.mealsNeeded > s.mealsReserved).length,
+      volunteersOnCall: volunteers.filter((v) => v.available).length,
     },
     venues: tonight.map((d) => ({
       donationId: d.donationId,
@@ -50,6 +63,7 @@ export async function getBoard(now: Date) {
       lng: d.lng,
       status: d.status,
       servings: d.servings,
+      items: d.items,
       safeUntil: d.safeUntil,
       createdAt: d.createdAt,
     })),
@@ -76,6 +90,11 @@ export async function getBoard(now: Date) {
         status: t.status,
         servings: t.servings,
         etaDelivery: t.etaDelivery,
+        respondBy: t.respondBy,
+        deliveredAt: t.deliveredAt ?? null,
+        receivedAt: t.receivedAt ?? null,
+        servingsReceived: t.servingsReceived ?? null,
+        asked: askedFor.get(`${t.donationId}:${t.shelterId}`) ?? 0,
         vehicle: v?.vehicle ?? "car",
         volunteer: showVolunteer ? { lat: v.lat, lng: v.lng } : null,
       };
