@@ -61,14 +61,17 @@ type Screen =
   | "blocked";
 
 
+/** shown: always masked. callable: the real number, only outside demo mode. */
+export type Coordinator = { shown: string; callable: string | null };
+
 export function VolunteerView({
   token,
   styleUrl,
-  coordinatorPhone,
+  coordinator,
 }: {
   token: string;
   styleUrl: string | null;
-  coordinatorPhone: string | null;
+  coordinator: Coordinator;
 }) {
   const url = `/api/assignments/${encodeURIComponent(token)}`;
   const { state, refresh, offset } = usePoll<JobData>(url);
@@ -169,7 +172,7 @@ export function VolunteerView({
               now={now}
               busy={busy}
               block={blockInfo}
-              coordinatorPhone={coordinatorPhone}
+              coordinator={coordinator}
               onAccept={() => act("accept")}
               onCantDo={() => setConfirming(true)}
               onPickedUp={() => act("picked_up")}
@@ -361,7 +364,7 @@ function Content({
   now,
   busy,
   block,
-  coordinatorPhone,
+  coordinator,
   onAccept,
   onCantDo,
   onPickedUp,
@@ -372,7 +375,7 @@ function Content({
   now: Date;
   busy: Action | null;
   block: Block | null;
-  coordinatorPhone: string | null;
+  coordinator: Coordinator;
   onAccept: () => void;
   onCantDo: () => void;
   onPickedUp: () => void;
@@ -664,9 +667,9 @@ function Content({
             />
           </RowGroup>
           <div className="mt-auto lg:mt-2">
-            {coordinatorPhone ? (
+            {coordinator.callable ? (
               <a
-                href={`tel:${coordinatorPhone}`}
+                href={`tel:${coordinator.callable}`}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-md bg-[var(--button-primary)] text-[15px] font-medium text-text-inverse no-underline hover:bg-[var(--button-primary-hover)] hover:text-text-inverse"
               >
                 <Icon name="phone" size={16} color="#0A0A0A" />
@@ -678,6 +681,10 @@ function Content({
                 Call the coordinator
               </AppButton>
             )}
+            <div className="mt-2 text-center text-[13px] text-text-300">
+              Coordinator <span className="whitespace-nowrap text-text-200">{coordinator.shown}</span>
+              {!coordinator.callable && " · demo number"}
+            </div>
           </div>
         </>
       );

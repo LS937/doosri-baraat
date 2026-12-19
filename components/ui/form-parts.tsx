@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "./glyphs";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 // Form parts from the confirm card (design-reference/DonateDesktopConfirm).
 // Label above, 40 px control, hint below. "Missing" is a red border plus
@@ -91,7 +92,13 @@ export function NumberInput({
   );
 }
 
-/** 24-hour "21:00" text box with a clock icon. */
+const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+
+/**
+ * 24-hour "21:00" text box with a clock icon. A click opens a clock (hour and
+ * minute columns); a second click closes it to type by hand. Typing closes it too.
+ */
 export function TimeInput({
   id,
   value,
@@ -103,26 +110,122 @@ export function TimeInput({
   onChange: (value: string) => void;
   missing?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [hour, minute] = /^\d{2}:\d{2}$/.test(value) ? value.split(":") : [null, null];
+  const pick = (h: string, m: string, close: boolean) => {
+    onChange(`${h}:${m}`);
+    if (close) setOpen(false);
+  };
   return (
-    <div className={cn(BOX, "font-mono", missing && MISSING)}>
-      <input
-        id={id}
-        value={value}
-        placeholder="--:--"
-        inputMode="numeric"
-        maxLength={5}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
-          onChange(digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits);
-        }}
-        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-300"
-        aria-invalid={missing || undefined}
-        aria-describedby={`${id}-format`}
-      />
-      <span id={`${id}-format`} className="sr-only">
-        24-hour time, like 21:00
-      </span>
-      <Icon name="clock" size={16} color="#8F8F8F" />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        nativeButton={false}
+        render={<div className={cn(BOX, "cursor-text font-mono", missing && MISSING, open && "shadow-[inset_0_0_0_1px_var(--text-200)]")} />}
+      >
+        <input
+          id={id}
+          value={value}
+          placeholder="--:--"
+          inputMode="numeric"
+          maxLength={5}
+          autoComplete="off"
+          onChange={(e) => {
+            setOpen(false);
+            const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+            onChange(digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits);
+          }}
+          onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-300"
+          aria-invalid={missing || undefined}
+          aria-describedby={`${id}-format`}
+        />
+        <span id={`${id}-format`} className="sr-only">
+          24-hour time, like 21:00. Click the box to pick from a clock, click again to type.
+        </span>
+        <Icon name="clock" size={16} color={open ? "#EDEDED" : "#8F8F8F"} />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        initialFocus={false}
+        finalFocus={false}
+        aria-label="Pick a time"
+        className="w-[188px] gap-2 rounded-lg bg-bg-100 p-2 text-text-100 shadow-float! ring-0"
+      >
+        <div className="flex items-center px-1.5 pt-0.5 text-[12px] font-medium text-text-300">
+          <span className="flex-1">Hour</span>
+          <span className="flex-1">Min</span>
+        </div>
+        <div className="flex gap-1.5">
+          <ClockColumn
+            label="Hour"
+            values={HOURS}
+            selected={hour}
+            near="21"
+            onPick={(h) => pick(h, minute ?? "00", false)}
+          />
+          <ClockColumn
+            label="Minute"
+            values={MINUTES}
+            selected={minute}
+            near="00"
+            onPick={(m) => pick(hour ?? "21", m, true)}
+          />
+        </div>
+        <div className="px-1.5 pb-0.5 text-[11px] leading-4 text-text-300">Click the box again to type</div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ClockColumn({
+  label,
+  values,
+  selected,
+  near,
+  onPick,
+}: {
+  label: string;
+  values: string[];
+  selected: string | null;
+  /** Shown in the middle when nothing is chosen yet (night time for hours). */
+  near: string;
+  onPick: (value: string) => void;
+}) {
+  // Bring the chosen value into view when the clock opens.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = list.current;
+    const target = box?.querySelector<HTMLElement>(`[data-value="${selected ?? near}"]`);
+    if (box && target) box.scrollTop = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the clock opens
+  }, []);
+  return (
+    <div
+      ref={list}
+      role="listbox"
+      aria-label={label}
+      className="relative flex h-[200px] flex-1 flex-col gap-0.5 overflow-y-auto rounded-md bg-bg-000 p-1 shadow-group"
+    >
+      {values.map((v) => {
+        const on = v === selected;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="option"
+            aria-selected={on}
+            data-value={v}
+            onClick={() => onPick(v)}
+            className={cn(
+              "h-8 flex-none cursor-pointer rounded-sm font-mono text-[14px]",
+              on ? "bg-text-100 font-medium text-text-inverse" : "text-text-200 hover:bg-bg-300 hover:text-text-100",
+            )}
+          >
+            {v}
+          </button>
+        );
+      })}
     </div>
   );
 }

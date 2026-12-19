@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppButton, LinkButton, buttonClass } from "@/components/ui/app-button";
+import { AppButton, buttonClass } from "@/components/ui/app-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToastView, useToast } from "@/components/ui/app-toast";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
-import { Glyph, Icon, Logo } from "@/components/ui/glyphs";
+import { Glyph, Icon, Logo, type IconName } from "@/components/ui/glyphs";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Notice } from "@/components/ui/notice";
 import { TRIP_STATUS } from "@/components/ui/status-chip";
 import { StepFeed } from "@/components/ui/step-feed";
@@ -45,7 +46,7 @@ type RoomData = {
   shelters: { shelterId: string; name: string; area: string; token: string }[];
 };
 
-type StepLink = { label: string; href: string; meta?: ReactNode };
+type StepLink = { label: string; href: string; icon: IconName; meta?: ReactNode };
 type StepView = {
   title: string;
   text: ReactNode;
@@ -248,7 +249,7 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
       text: "Open the caterer page and tap the first example. The AI fills in a short form: check it, tick both boxes and confirm.",
       done: !!d,
       doneText: d ? `${d.servings} plates of ${itemsLabel(d.items).toLowerCase()} from ${d.pickupName}.` : undefined,
-      links: [{ label: "Open the caterer page", href: plan }],
+      links: [{ label: "Caterer page", href: plan, icon: "box", meta: "Describe the food and confirm it" }],
     },
     {
       title: "Watch the agent plan",
@@ -259,7 +260,7 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
             .map((t) => `${t.servings} plates to ${t.shelterArea}`)
             .join(", ")}.`
         : undefined,
-      links: [{ label: "Open the plan", href: plan }],
+      links: [{ label: "The agent's plan", href: plan, icon: "box", meta: "Live steps, trips and the safety window" }],
     },
     {
       title: "A volunteer replies",
@@ -276,7 +277,8 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
           : "Every plate has a volunteer."
         : undefined,
       links: offered.map((t) => ({
-        label: `Open ${t.volunteer.name}'s offer`,
+        label: `${t.volunteer.name}'s offer`,
+        icon: t.volunteer.vehicle === "scooter" ? "scooter" : "car",
         href: `/v/${encodeURIComponent(t.token)}`,
         meta: `${t.servings} plates → ${t.shelterArea}`,
       })),
@@ -287,7 +289,8 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
       done: delivered,
       doneText: delivered ? "All the food reached the shelters." : undefined,
       links: (replied ? live : []).map((t) => ({
-        label: `Open ${t.volunteer.name}'s trip`,
+        label: `${t.volunteer.name}'s trip`,
+        icon: t.volunteer.vehicle === "scooter" ? "scooter" : "car",
         href: `/v/${encodeURIComponent(t.token)}`,
         meta: tripMeta(t),
       })),
@@ -300,7 +303,7 @@ function buildSteps({ donation: d, trips, shelters }: RoomData): StepView[] {
       links: (delivered ? live : []).flatMap((t) => {
         const shelter = tokenOf(t.shelterId);
         return shelter
-          ? [{ label: `Open ${shelter.name}`, href: `/s/${encodeURIComponent(shelter.token)}`, meta: tripMeta(t) }]
+          ? [{ label: shelter.name, icon: "house" as const, href: `/s/${encodeURIComponent(shelter.token)}`, meta: tripMeta(t) }]
           : [];
       }),
     },
@@ -364,17 +367,35 @@ function StepCard({ n, step, state }: { n: number; step: StepView; state: CardSt
           <p className={cn("m-0 text-[14px] leading-[21px]", state === "next" ? "text-text-300" : "text-text-200")}>{step.text}</p>
         )}
         {state !== "next" && step.links.length > 0 && (
-          <div className="mt-2 flex flex-col gap-2">
-            {step.links.map((link) => (
-              <div key={link.href + link.label} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <LinkButton href={link.href} external size={32} kind="primary">
-                  {link.label}
+          // shadcn Item list inside the app's row group: quiet rows, one per page.
+          <ItemGroup className="mt-2 gap-0 overflow-hidden rounded-md bg-bg-000 shadow-group">
+            {step.links.map((link, i) => (
+              <Item
+                key={link.href + link.label}
+                role="listitem"
+                size="sm"
+                render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
+                className={cn(
+                  "rounded-none border-0 px-3.5 py-2.5 text-text-100 no-underline hover:bg-bg-200 [a]:hover:bg-bg-200",
+                  i > 0 && "border-t border-line-100",
+                )}
+              >
+                <ItemMedia className="grid size-8 place-items-center rounded-full bg-bg-300">
+                  <Icon name={link.icon} size={15} color="#A1A1A1" />
+                </ItemMedia>
+                <ItemContent className="min-w-0 gap-0.5">
+                  <ItemTitle className="text-[14px] font-medium">{link.label}</ItemTitle>
+                  {link.meta && (
+                    <ItemDescription className="flex items-center gap-1.5 text-[13px] text-text-200">{link.meta}</ItemDescription>
+                  )}
+                </ItemContent>
+                <ItemActions className="gap-1 text-[13px] text-text-200 group-hover/item:text-text-100">
+                  Open
                   <Icon name="chevronRight" size={14} color="currentColor" />
-                </LinkButton>
-                {link.meta && <span className="text-[13px] text-text-200">{link.meta}</span>}
-              </div>
+                </ItemActions>
+              </Item>
             ))}
-          </div>
+          </ItemGroup>
         )}
       </div>
     </li>
