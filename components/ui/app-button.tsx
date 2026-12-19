@@ -18,12 +18,14 @@ export function buttonClass({
   kind = "secondary",
   size = 40,
   disabled,
+  busy,
   full,
   className,
 }: {
   kind?: ButtonKind;
   size?: ButtonSize;
   disabled?: boolean;
+  busy?: boolean;
   full?: boolean;
   className?: string;
 }) {
@@ -31,7 +33,9 @@ export function buttonClass({
     "inline-flex select-none items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap no-underline transition-colors",
     SIZE[size],
     full && "w-full",
-    disabled
+    busy
+      ? "cursor-progress bg-bg-300 text-text-100"
+      : disabled
       ? "cursor-not-allowed bg-bg-300 text-text-300"
       : kind === "primary"
         ? "cursor-pointer bg-[var(--button-primary)] text-text-inverse hover:bg-[var(--button-primary-hover)] hover:text-text-inverse"
@@ -76,10 +80,7 @@ export function AppButton({
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cn(
-        buttonClass({ kind, size, full, disabled: disabled && !busy, className }),
-        busy && "cursor-progress bg-bg-300 text-text-100 shadow-none hover:bg-bg-300",
-      )}
+      className={buttonClass({ kind, size, full, disabled, busy, className })}
       {...rest}
     >
       {busy ? (

@@ -8,14 +8,18 @@ import {
 import { getDonation, setDonationStatus } from "@/lib/db/donations";
 import { addEvent } from "@/lib/db/events";
 import { getShelter, getVolunteer } from "@/lib/db/places";
+import { addMinutes } from "@/lib/domain/clock";
 import { driveMinutes } from "@/lib/domain/geo";
-import { checkPickup } from "@/lib/domain/safety";
+import { checkPickup, deliverBy } from "@/lib/domain/safety";
 
 export type VolunteerAction = "accept" | "decline" | "picked_up" | "delivered";
 
+/** Why the pickup was stopped, with the two times the volunteer page shows. */
+export type PickupBlock = { deliverBy: string; etaDelivery: string };
+
 export type ActionResult =
   | { ok: true; changed: boolean; message: string }
-  | { ok: false; status: 404 | 409; message: string };
+  | { ok: false; status: 404 | 409; message: string; blocked?: PickupBlock };
 
 export async function volunteerAction(
   token: string,
@@ -30,7 +34,7 @@ export async function volunteerAction(
 
   const done = (move: "move" | "same" | "refused", message: string): ActionResult =>
     move === "refused"
-      ? { ok: false, status: 409, message: `This job is ${assignment.status.toLowerCase().replace("_", " ")}, so that is not possible now` }
+      ? { ok: false, status: 409, message: `This trip is already ${assignment.status.toLowerCase().replace("_", " ")}, so that is not possible now.` }
       : { ok: true, changed: move === "move", message };
 
   if (action === "accept") {
@@ -71,11 +75,8 @@ export async function volunteerAction(
       getShelter(assignment.shelterId),
     ]);
     if (donation && shelter && assignment.status === "ACCEPTED") {
-      const check = checkPickup(
-        new Date(donation.safeUntil),
-        now,
-        driveMinutes(donation, shelter),
-      );
+      const minutesToShelter = driveMinutes(donation, shelter);
+      const check = checkPickup(new Date(donation.safeUntil), now, minutesToShelter);
       if (!check.ok) {
         await addEvent(donationId, now, {
           type: "pickup_blocked",
@@ -83,7 +84,15 @@ export async function volunteerAction(
           detail: check.reason,
         });
         await setDonationStatus(donationId, ["DISPATCHED", "PLANNING"], "NEEDS_HUMAN", now);
-        return { ok: false, status: 409, message: `Do not pick up: ${check.reason}` };
+        return {
+          ok: false,
+          status: 409,
+          message: `Do not pick up: ${check.reason}`,
+          blocked: {
+            deliverBy: deliverBy(new Date(donation.safeUntil)).toISOString(),
+            etaDelivery: addMinutes(now, minutesToShelter).toISOString(),
+          },
+        };
       }
     }
     const move = await stepAssignment(assignment, "PICKED_UP", now);
