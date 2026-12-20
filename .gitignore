@@ -50,6 +50,7 @@ next-env.d.ts
 
 # Private UI design hand-off and design files, kept on this machine only
 /UI-HANDOFF.md
+/LOGO-HANDOFF.md
 /design-reference/
 
 # Private notes for the owner, kept on this machine only

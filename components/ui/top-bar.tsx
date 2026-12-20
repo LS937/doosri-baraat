@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Icon, Logo } from "./glyphs";
+import { Icon } from "./glyphs";
+import { Logo } from "./Logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 // 56 px on desktop, 52 px on phone. The story clock shows simulated time.
@@ -67,7 +68,7 @@ export function TopBar({
         href="/"
         className="flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em] no-underline"
       >
-        <Logo />
+        <Logo size={28} className="size-6 lg:size-7" />
         Doosri Baraat
       </Link>
       {label && <span className="ml-4 hidden text-[13px] text-text-300 lg:inline">{label}</span>}

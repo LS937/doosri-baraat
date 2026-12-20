@@ -217,16 +217,3 @@ export function Icon({
     </svg>
   );
 }
-
-/** The app's logo mark: a circle with a marigold arc. */
-export function Logo({ size = 18 }: { size?: number }) {
-  return svg(
-    size,
-    undefined,
-    <>
-      <circle cx="12" cy="12" r="10" fill="none" stroke="#EDEDED" strokeWidth="1.5" />
-      <path d="M5 15c2.5-3 4.5-4.5 7-4.5s4.5 1.5 7 4.5" fill="none" stroke="#E5A54B" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="12" cy="10.5" r="1.6" fill="#E5A54B" />
-    </>,
-  );
-}

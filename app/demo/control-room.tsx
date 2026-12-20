@@ -6,7 +6,8 @@ import { AppButton, buttonClass } from "@/components/ui/app-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToastView, useToast } from "@/components/ui/app-toast";
 import { ConfirmSheet } from "@/components/ui/confirm-sheet";
-import { Glyph, Icon, Logo, type IconName } from "@/components/ui/glyphs";
+import { Glyph, Icon, type IconName } from "@/components/ui/glyphs";
+import { Logo } from "@/components/ui/Logo";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Notice } from "@/components/ui/notice";
 import { TRIP_STATUS } from "@/components/ui/status-chip";
@@ -126,7 +127,7 @@ export function ControlRoom() {
       <div className="sticky top-0 z-20 bg-bg-000">
       <header className="flex h-[52px] flex-none items-center gap-3 border-b border-line-100 px-4 lg:h-14 lg:px-5">
         <Link href="/" className="flex items-center gap-2 text-[15px] font-medium no-underline">
-          <Logo />
+          <Logo size={28} className="size-6 lg:size-7" />
           Doosri Baraat
         </Link>
         <span className="hidden text-text-300 lg:inline">/</span>
