@@ -15,7 +15,7 @@ describe("offerMessage", () => {
     expect(text).toContain("Dev, can you take 110 plates to Night shelter, Sector 19?");
     expect(text).toContain("23:05");
     expect(text).toContain("https://example.app/v/abc123");
-    expect(text).toContain("(demo)");
+    expect(text.startsWith("Doosri Baraat: Dev,")).toBe(true);
   });
 
   it("stays within two SMS parts and plain ASCII", () => {

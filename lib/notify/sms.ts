@@ -22,7 +22,7 @@ export type OfferText = {
 export function offerMessage(offer: OfferText, appUrl: string) {
   const link = `${appUrl.replace(/\/+$/, "")}/v/${offer.token}`;
   return (
-    `Doosri Baraat (demo): ${offer.volunteerName}, can you take ${offer.servings} plates ` +
+    `Doosri Baraat: ${offer.volunteerName}, can you take ${offer.servings} plates ` +
     `to ${offer.shelterName}? Reply by ${formatIst(offer.respondBy)}: ${link}`
   );
 }
