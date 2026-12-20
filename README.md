@@ -71,7 +71,7 @@ Open **[See how it works](https://doosri-baraat.amplify.app/demo)**. It walks yo
 
 1. **Report the leftover food** as the caterer.
 2. **Watch the agent plan**: safety window, shelters, the split, volunteers.
-3. **A volunteer replies**: open one volunteer's offer and press *Can't do it*. Watch the agent re-plan in a few seconds.
+3. **A volunteer replies**: open one volunteer's offer and press *Can't do it*. Watch the agent re-plan by itself in about 15 seconds.
 4. **Pick up and deliver** from the volunteer pages.
 5. **The shelter confirms** the plates it received. The map line turns green.
 
@@ -171,13 +171,13 @@ Based on FSSAI's guidance for surplus food collected from caterers ([sharefood.f
 | Deliver by | safe-until **minus 30 minutes**, so the shelter has time to serve (our own buffer) |
 | Not kept hot | Refused |
 | Cooked in the future, or over 4 hours ago | Refused |
-| Chilled food | Sent to a person (it needs reheating, which this app cannot arrange) |
+| Chilled food | Not sent; handed to a person (it would need reheating, which this app cannot arrange) |
 | Words like "spoiled", "stale", "sour", "smells bad" or "kal ka" (yesterday's) | Refused: "If in doubt, throw it out" |
 | Missing cooking time, hot/cold, plates or place | Asked for, never guessed |
 
-The rules run **three times**: when the caterer confirms, when each trip is booked, and when the volunteer taps "Picked up". The app never says food "is safe"; it says it is "within the safety window", and tells shelters to check smell, look and heat before serving.
+The rules run **three times**: when the caterer confirms, when each trip is booked, and when the volunteer taps "Picked up". The app never says food "is safe"; it says it is "within the safety window".
 
-**Travel times are estimates** from straight-line distance × 1.4 for roads, at 22 km/h city night speed, plus 10 minutes to load. All of these assumptions live in one file, `lib/domain/config.ts`, and every time on screen is labelled "est.".
+**Travel times are estimates** from straight-line distance × 1.4 for roads, at 22 km/h city night speed, plus 10 minutes to load. All of these assumptions live in one file, `lib/domain/config.ts`, and estimated times on screen are marked "est.".
 
 ## Built to be trusted
 
@@ -204,7 +204,7 @@ Run on 20 Dec 2026.
 | No reply for 10 minutes (`scripts/check-timeout.ts`, against the real database) | Offers become "No reply", one re-plan, nothing doubles on a second run |
 | AI switched off (`AI_MODE=fallback`) | Backup planner completes the whole story |
 
-The plan's 13 test situations are all covered; "no shelter reachable" and "pickup after the window" are covered by unit tests, because the demo data can't trigger them on demand.
+All 13 test situations we set ourselves at the start are covered; "no shelter reachable" and "pickup after the window" are covered by unit tests, because the demo data can't trigger them on demand.
 
 ## Tech stack
 
@@ -262,9 +262,9 @@ tests/              unit tests
 
 ## Honest limits
 
-- **Shelter needs, volunteers and venues are demo data.** The eight shelter locations are based on the winter night shelters [The Tribune reported](https://www.tribuneindia.com/news/chandigarh/night-shelters-with-heating-system-to-come-up-in-chandigarh) for Chandigarh in 2025 (last season, not live data); pins show approximate areas. Meals needed, closing times, the 8 volunteers and the 4 banquet halls are made up. Every page labels them "Demo data".
+- **Shelter needs, volunteers and venues are demo data.** The eight shelter locations are based on the winter night shelters [The Tribune reported](https://www.tribuneindia.com/news/chandigarh/night-shelters-with-heating-system-to-come-up-in-chandigarh) for Chandigarh in 2025 (last season, not live data); pins show approximate areas. Meals needed, closing times, the 8 volunteers and the 4 banquet halls are made up, and the pages label them "Demo data".
 - **Travel times are estimates**, not live road routes.
-- **The app cannot inspect food.** It checks time and temperature facts the caterer confirms, and asks shelters to check before serving.
+- **The app cannot inspect food.** It checks the time and temperature facts the caterer confirms; shelter staff still decide before serving.
 - **SMS goes to one verified number.** A new SNS account can only text verified numbers, so in the demo every offer is texted to the builder's own phone. The volunteer pages are the real channel, and they work for everyone.
 - **A real launch needs** partner NGOs, agreement from the shelters, real volunteers, and a check of FSSAI's surplus-food rules with the authorities.
 
