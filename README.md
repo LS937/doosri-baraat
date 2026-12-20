@@ -15,8 +15,7 @@
 
 <p align="center">
   <a href="https://doosri-baraat.amplify.app"><b>Live app</b></a> ·
-  <a href="https://doosri-baraat.amplify.app/demo"><b>See how it works (guided demo)</b></a> ·
-  <b>Demo video:</b> <i>link added at submission</i>
+  <a href="https://doosri-baraat.amplify.app/demo"><b>See how it works (guided demo)</b></a>
 </p>
 
 <p align="center">
