@@ -25,6 +25,8 @@ export type TripCardData = {
 export function TripCard({ trip }: { trip: TripCardData }) {
   const status = TRIP_STATUS[trip.status];
   const gone = trip.status === "DECLINED" || trip.status === "TIMED_OUT";
+  // Food has arrived: green tick and green word, like "Received".
+  const arrived = trip.status === "DELIVERED" || trip.status === "RECEIVED";
   return (
     <article
       className={cn(
@@ -33,8 +35,8 @@ export function TripCard({ trip }: { trip: TripCardData }) {
       )}
     >
       <div className="flex items-center gap-2 text-[13px]">
-        <Glyph name={status.glyph} />
-        <span>{status.label}</span>
+        <Glyph name={arrived ? "received" : status.glyph} />
+        <span className={cn(arrived && "text-green")}>{status.label}</span>
         <div className="flex-1" />
         <span className="flex items-center gap-1.5 text-text-200">
           <Icon name={trip.vehicle === "scooter" ? "scooter" : "car"} size={14} color="#A1A1A1" />
