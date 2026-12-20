@@ -77,8 +77,8 @@ export function ControlRoom() {
     try {
       const response = await fetch("/api/demo/reset", { method: "POST" });
       if (response.status === 429) show("Too many resets. Please try again in a while.", "stop");
-      else if (!response.ok) show("Could not reset the demo. Please try again.", "stop");
-      else show("Demo reset. The clock is back at 22:45.");
+      else if (!response.ok) show("Could not restart the story. Please try again.", "stop");
+      else show("Story restarted. The clock is back at 22:45.");
     } catch {
       show("Could not reach the server. Please try again.", "stop");
     } finally {
@@ -111,7 +111,7 @@ export function ControlRoom() {
 
   const resetButton = (
     <AppButton size={32} loading={resetting && "Resetting…"} onClick={() => setResetOpen(true)}>
-      Reset demo
+      Restart story
     </AppButton>
   );
   const howButton = (
@@ -130,7 +130,7 @@ export function ControlRoom() {
           Doosri Baraat
         </Link>
         <span className="hidden text-text-300 lg:inline">/</span>
-        <span className="hidden text-[15px] font-medium lg:inline">Try the demo</span>
+        <span className="hidden text-[15px] font-medium lg:inline">See how it works</span>
         <div className="flex-1" />
         <span className="hidden lg:inline">{howButton}</span>
         <DemoClock time={time} />
@@ -145,7 +145,7 @@ export function ControlRoom() {
                 <span className="font-mono text-[14px] text-text-100">{steps.length}</span> steps done
               </>
             ) : (
-              "Loading the demo…"
+              "Loading…"
             )}
           </span>
           <div className="flex-1" />
@@ -171,13 +171,13 @@ export function ControlRoom() {
 
         {allDone && (
           <Notice tone="ok" title={`All ${data?.donation?.servings ?? ""} plates delivered and received.`} role="status">
-            That is the whole story. Reset the demo to run it again.
+            That is the whole story. Restart the story to run it again.
           </Notice>
         )}
         {stuck && (
           <Notice tone="stop" title={status === "EXPIRED" ? "Safety window ended" : "Needs a person"} role="alert">
-            The agent stopped this donation and asked for a coordinator. Open the caterer page to see why, or reset the
-            demo to start again.
+            The agent stopped this donation and asked for a coordinator. Open the caterer page to see why, or restart the
+            story to start again.
           </Notice>
         )}
 
@@ -207,14 +207,14 @@ export function ControlRoom() {
 
       <ConfirmSheet
         open={resetOpen}
-        title="Reset the demo?"
+        title="Restart the story?"
         text={
           <>
             This restores all demo data and restarts the clock at <span className="font-mono">22:45</span>. Donations,
             trips and confirmations from this run are cleared.
           </>
         }
-        confirmLabel="Reset demo"
+        confirmLabel="Restart story"
         cancelLabel="Cancel"
         onCancel={() => setResetOpen(false)}
         onConfirm={reset}

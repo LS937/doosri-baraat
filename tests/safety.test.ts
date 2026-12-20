@@ -14,7 +14,7 @@ const food = (cookedAt: Date) => ({
   cookedAt: cookedAt.toISOString(),
   keptHot: true,
   servings: 200,
-  pickupName: "Demo Banquet Hall",
+  pickupName: "Banquet hall",
 });
 
 describe("food safety", () => {

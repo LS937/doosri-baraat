@@ -5,7 +5,7 @@ import { isDemoMode } from "@/lib/domain/clock";
 import { ControlRoom } from "./control-room";
 
 export const metadata: Metadata = {
-  title: "Try the demo · Doosri Baraat",
+  title: "See how it works · Doosri Baraat",
 };
 
 /** A guided walk through the app: caterer, volunteer, shelter, map. */

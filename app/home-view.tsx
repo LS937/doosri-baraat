@@ -222,7 +222,7 @@ function ListHeader({ title, right }: { title: string; right?: ReactNode }) {
   );
 }
 
-/** "Demo Banquet Hall, Sector 17" → "Sector 17 hall". */
+/** "Banquet hall, Sector 17" → "Sector 17 hall". */
 function venueShort(name: string) {
   const parts = name.split(",").map((p) => p.trim());
   return parts.length > 1 ? `${parts[parts.length - 1]} hall` : name;

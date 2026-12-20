@@ -20,7 +20,7 @@ const donation = (): Donation => ({
   isVeg: true,
   servings: 50,
   servingsAssigned: 0,
-  pickupName: "Demo Banquet Hall, Sector 17",
+  pickupName: "Banquet hall, Sector 17",
   pickupAddress: "",
   lat: 30.739,
   lng: 76.781,

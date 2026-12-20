@@ -27,7 +27,7 @@ export function itemsLabel(items: string[] | undefined) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "Demo Banquet Hall, Sector 17" → "Demo Banquet Hall". */
+/** "Banquet hall, Sector 17" → "Banquet hall". */
 export const shortPlace = (name: string) => name.split(",")[0].trim();
 
 /** The agent writes a sentence; the page puts it after "Why you:". */

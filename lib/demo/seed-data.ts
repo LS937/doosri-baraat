@@ -160,7 +160,7 @@ export type Venue = Point & {
 
 const venue = (sector: number, lat: number, lng: number): Venue => ({
   venueId: `venue-sector-${sector}`,
-  name: `Demo Banquet Hall, Sector ${sector}`,
+  name: `Banquet hall, Sector ${sector}`,
   address: `Sector ${sector}, Chandigarh`,
   lat,
   lng,

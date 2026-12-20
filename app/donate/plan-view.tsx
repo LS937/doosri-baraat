@@ -279,7 +279,7 @@ export function PlanView({
       {desktop ? (
         <div className="flex items-start gap-8">
           <section className="flex w-[452px] flex-none flex-col gap-3" aria-label="What the agent is doing">
-            <FeedHeader right="Live · demo time" />
+            <FeedHeader right="Live" />
             <StepFeed steps={feedSteps} waiting={waiting} />
           </section>
           <section className="flex min-w-0 flex-1 flex-col gap-3" aria-label="Trips">

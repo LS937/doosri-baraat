@@ -1,27 +1,39 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Logo } from "./glyphs";
+import { Icon, Logo } from "./glyphs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
-// 56 px on desktop, 52 px on phone. The demo clock shows simulated time.
+// 56 px on desktop, 52 px on phone. The story clock shows simulated time.
 
 export type NavItem = { href: string; label: string };
 
 export const PUBLIC_NAV: NavItem[] = [
   { href: "/", label: "Live map" },
   { href: "/donate", label: "Report food" },
-  { href: "/demo", label: "Try the demo" },
+  { href: "/demo", label: "See how it works" },
 ];
 
+/** The story's clock. The tooltip says it is simulated, so the badge can stay quiet. */
 export function DemoClock({ time }: { time?: string }) {
   return (
-    <div
-      className="flex h-7 items-center gap-1.5 rounded-sm bg-bg-100 pr-2 pl-[5px] text-[12px] shadow-ring"
-      aria-label={time ? `Demo time ${time}` : "Demo time"}
-    >
-      <span className="rounded-[3px] bg-bg-300 px-[5px] py-px text-[11px] font-medium">Demo</span>
-      <span className="font-mono">{time ?? "--:--"}</span>
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <div
+            tabIndex={0}
+            className="flex h-7 cursor-default items-center gap-1.5 rounded-sm bg-bg-100 px-2 text-[12px] shadow-ring"
+            aria-label={time ? `Story time ${time}, simulated` : "Story time, simulated"}
+          />
+        }
+      >
+        <Icon name="clock" size={13} color="#8F8F8F" />
+        <span className="font-mono">{time ?? "--:--"}</span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end" className="max-w-[240px] text-[12px] leading-[17px]">
+        Simulated clock: the story starts at 22:45 and runs at normal speed. Restart the story to set it back.
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
