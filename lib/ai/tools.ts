@@ -4,6 +4,8 @@ import { z } from "zod";
 import { bookAssignment, listAssignments, refusedVolunteerIds } from "@/lib/db/assignments";
 import { getDonation } from "@/lib/db/donations";
 import { addEvent } from "@/lib/db/events";
+import { allowSms } from "@/lib/db/limits";
+import { sendOfferSms } from "@/lib/notify/sms";
 import { getShelter, getVolunteer, listShelters, listVolunteers } from "@/lib/db/places";
 import { addMinutes, formatIst } from "@/lib/domain/clock";
 import { roadKm } from "@/lib/domain/geo";
@@ -92,10 +94,23 @@ export async function assignTrip(
   const minutesAway = Math.round(
     (check.trip.etaPickup.getTime() - now.getTime()) / 60_000,
   );
+  // Demo: the text goes to the owner's verified phone, not the made-up volunteer.
+  const sms = await sendOfferSms(
+    {
+      volunteerName: volunteer.name,
+      servings: input.servings,
+      shelterName: shelter.name,
+      respondBy: new Date(assignment.respondBy),
+      token: assignment.token,
+    },
+    allowSms,
+  );
   await addEvent(donationId, now, {
     type: "assigned",
     title: `${input.servings} plates to ${shelter.area}: ${volunteer.name} offered pickup`,
-    detail: `${volunteer.name} is about ${minutesAway} min away. Estimated arrival ${formatIst(check.trip.etaDelivery)}.`,
+    detail:
+      `${volunteer.name} is about ${minutesAway} min away. Estimated arrival ${formatIst(check.trip.etaDelivery)}.` +
+      (sms.sent ? " Offer sent by SMS (Amazon SNS)." : ""),
     data: {
       assignmentId: assignment.assignmentId,
       shelterId: shelter.shelterId,

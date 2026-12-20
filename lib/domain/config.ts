@@ -34,6 +34,8 @@ export const LIMITS = {
   /** "Reset demo" wipes every table, so keep it rare. */
   demoResetPerVisitorHour: 6,
   aiCallsPerDay: 300,
+  /** Trip-offer texts to the owner's phone, site-wide. */
+  smsPerDay: 25,
 } as const;
 
 /** The demo story always starts at 10:45 PM IST. */

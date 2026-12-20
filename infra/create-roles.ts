@@ -83,6 +83,20 @@ function permissions(env: string) {
         ],
         Resource: [tables, `${tables}/index/*`],
       },
+      {
+        // Texts straight to a phone number have no ARN, so SNS needs "*" here.
+        Sid: "TripOfferSms",
+        Effect: "Allow",
+        Action: "sns:Publish",
+        Resource: "*",
+      },
+      {
+        // ...but no publishing to SNS topics: phone numbers only.
+        Sid: "NoTopics",
+        Effect: "Deny",
+        Action: "sns:Publish",
+        Resource: `arn:aws:sns:*:${account}:*`,
+      },
     ],
   };
 }

@@ -66,6 +66,9 @@ function visitorKey(ip: string) {
 export const allowVisitor = (action: LimitedAction, ip: string) =>
   take(`${action}#${visitorKey(ip)}`, perHour[action], HOUR);
 
+/** Site-wide daily cap on trip-offer texts, so the demo cannot flood one phone. */
+export const allowSms = () => take("sms", LIMITS.smsPerDay, DAY);
+
 /** Site-wide daily budget of AI calls. Call once per AI request. */
 export const allowAiCall = () =>
   take("ai-calls", Number(process.env.AI_CALLS_PER_DAY) || LIMITS.aiCallsPerDay, DAY);
