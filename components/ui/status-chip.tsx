@@ -8,7 +8,7 @@ export const DONATION_STATUS: Record<DonationStatus, { glyph: GlyphName; label: 
   DRAFT: { glyph: "waiting", label: "Draft" },
   CONFIRMED: { glyph: "done", label: "Confirmed" },
   PLANNING: { glyph: "waiting", label: "Planning…" },
-  DISPATCHED: { glyph: "progress", label: "Volunteers on the way" },
+  DISPATCHED: { glyph: "waiting", label: "Offers sent" },
   COMPLETED: { glyph: "received", label: "Delivered" },
   NEEDS_HUMAN: { glyph: "stopped", label: "Needs a person" },
   EXPIRED: { glyph: "stopped", label: "Safety window ended" },

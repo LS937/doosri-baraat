@@ -126,10 +126,17 @@ export function PlanView({
 
   const limit = deliverBy(new Date(donation.safeUntil));
   const left = (limit.getTime() - now.getTime()) / 60_000;
+  // DISPATCHED covers everything from "offers sent" to "food on the road", so
+  // the label follows the trips rather than the donation's status alone.
+  const moving = assignments.some((a) => a.status === "PICKED_UP" || a.status === "DELIVERED");
   const statusInfo =
-    allPlaced && donation.status === "DISPATCHED"
-      ? { glyph: "received" as const, label: "All plates placed" }
-      : DONATION_STATUS[donation.status];
+    donation.status !== "DISPATCHED"
+      ? DONATION_STATUS[donation.status]
+      : moving
+        ? { glyph: "progress" as const, label: "Food on the way" }
+        : allPlaced
+          ? { glyph: "received" as const, label: "All plates placed" }
+          : DONATION_STATUS.DISPATCHED;
 
   // A short line for the green banner once every plate has a volunteer.
   const doneLine = trips

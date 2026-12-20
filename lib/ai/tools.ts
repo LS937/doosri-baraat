@@ -110,7 +110,7 @@ export async function assignTrip(
     title: `${input.servings} plates to ${shelter.area}: ${volunteer.name} offered pickup`,
     detail:
       `${volunteer.name} is about ${minutesAway} min away. Estimated arrival ${formatIst(check.trip.etaDelivery)}.` +
-      (sms.sent ? " Offer sent by SMS (Amazon SNS)." : ""),
+      (sms.sent ? " Offer sent by SMS." : ""),
     data: {
       assignmentId: assignment.assignmentId,
       shelterId: shelter.shelterId,

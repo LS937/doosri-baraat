@@ -59,12 +59,17 @@ export function usePoll<T extends { now: string }>(url: string | null, intervalM
   return { state, refresh, setState, offset };
 }
 
-/** The server's clock, ticking every second in the browser. */
+/**
+ * The server's clock, ticking every second in the browser. State keeps only the
+ * browser's clock; the offset is added at render, so the first poll's offset
+ * shows at once. (Keeping the finished time in state showed the browser's own
+ * clock, hours off in demo mode, for up to a second after data arrived.)
+ */
 export function useServerNow(offset: { current: number }, everyMs = 1000) {
-  const [now, setNow] = useState(() => new Date(Date.now() + offset.current));
+  const [browserNow, setBrowserNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date(Date.now() + offset.current)), everyMs);
+    const timer = setInterval(() => setBrowserNow(Date.now()), everyMs);
     return () => clearInterval(timer);
-  }, [offset, everyMs]);
-  return now;
+  }, [everyMs]);
+  return new Date(browserNow + offset.current);
 }
