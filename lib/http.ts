@@ -1,4 +1,12 @@
 // Small helpers shared by the API routes.
+import { timingSafeEqual } from "node:crypto";
+
+/** Internal routes (health, tick) need the shared secret in x-internal-secret. */
+export function hasInternalSecret(request: Request) {
+  const expected = Buffer.from(process.env.INTERNAL_TICK_SECRET ?? "");
+  const given = Buffer.from(request.headers.get("x-internal-secret") ?? "");
+  return expected.length > 0 && expected.length === given.length && timingSafeEqual(expected, given);
+}
 
 const MAX_BODY_BYTES = 10_000;
 

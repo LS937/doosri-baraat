@@ -1,6 +1,7 @@
 import {
   GetCommand,
   QueryCommand,
+  ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
@@ -52,6 +53,29 @@ export async function listAssignments(donationId: string) {
     }),
   );
   return Items as Assignment[];
+}
+
+/**
+ * Every offer still waiting for a reply. A scan with a filter: the table holds
+ * one night of trips, so this stays small. A status index would replace it at scale.
+ */
+export async function listOpenOffers() {
+  const offers: Assignment[] = [];
+  let start: Record<string, unknown> | undefined;
+  do {
+    const page = await db.send(
+      new ScanCommand({
+        TableName: tables.assignments,
+        FilterExpression: "#status = :offered",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: { ":offered": "OFFERED" },
+        ExclusiveStartKey: start,
+      }),
+    );
+    offers.push(...((page.Items ?? []) as Assignment[]));
+    start = page.LastEvaluatedKey;
+  } while (start);
+  return offers;
 }
 
 /** Volunteers who said no, or did not answer, for this donation. */

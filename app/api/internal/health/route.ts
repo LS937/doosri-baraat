@@ -1,22 +1,11 @@
-import { timingSafeEqual } from "node:crypto";
 import { ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { generateText } from "ai";
 import { model, modelId } from "@/lib/ai/model";
 import { db, tables } from "@/lib/db/client";
-import { clientIp } from "@/lib/http";
+import { clientIp, hasInternalSecret } from "@/lib/http";
 
 // Proves that the deployed app can reach DynamoDB and OpenAI.
 // Needs the secret header, because every call spends OpenAI credits.
-
-function isAllowed(request: Request) {
-  const expected = Buffer.from(process.env.INTERNAL_TICK_SECRET ?? "");
-  const given = Buffer.from(request.headers.get("x-internal-secret") ?? "");
-  return (
-    expected.length > 0 &&
-    expected.length === given.length &&
-    timingSafeEqual(expected, given)
-  );
-}
 
 async function check(name: string, run: () => Promise<string>) {
   try {
@@ -29,7 +18,7 @@ async function check(name: string, run: () => Promise<string>) {
 }
 
 export async function GET(request: Request) {
-  if (!isAllowed(request)) {
+  if (!hasInternalSecret(request)) {
     return Response.json({ error: "Not allowed" }, { status: 401 });
   }
 
