@@ -7,7 +7,7 @@
 // Run:  bun infra/create-tick.ts https://<your-app-url>
 // Stop: bun infra/create-tick.ts --off      (pauses the schedule; --on resumes)
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,41 @@ const exists = (run: () => unknown) => {
   }
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A zip holding one uncompressed file. No outside tool, so it works on any machine. */
+function zipOneFile(name: string, data: Buffer) {
+  let crc = ~0;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  crc = ~crc >>> 0;
+  const file = Buffer.from(name);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4); // version needed
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(file.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(0x031e, 4); // made by Unix, so the mode below counts
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(file.length, 28);
+  central.writeUInt32LE((0o100644 << 16) >>> 0, 38); // a readable file
+  const centralStart = local.length + file.length + data.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + file.length, 12);
+  end.writeUInt32LE(centralStart, 16);
+  return Buffer.concat([local, file, data, central, file, end]);
+}
 
 const account = json(aws("sts", "get-caller-identity")).Account as string;
 const functionArn = `arn:aws:lambda:${region}:${account}:function:${name}`;
@@ -98,10 +133,10 @@ const lambdaRoleArn = role(lambdaRole, "lambda.amazonaws.com", {
   ],
 });
 
-// 2. The Lambda: zip index.mjs (bsdtar, on Windows and macOS) and upload.
+// 2. The Lambda: zip index.mjs and upload.
 const work = mkdtempSync(join(tmpdir(), "tick-"));
 const zip = join(work, "tick.zip");
-execFileSync("tar", ["-a", "-c", "-f", zip, "-C", fileURLToPath(new URL("./tick-lambda", import.meta.url)), "index.mjs"]);
+writeFileSync(zip, zipOneFile("index.mjs", readFileSync(fileURLToPath(new URL("./tick-lambda/index.mjs", import.meta.url)))));
 const envFile = join(work, "env.json");
 writeFileSync(envFile, JSON.stringify({ Variables: { TICK_URL: `${appUrl}/api/internal/tick`, INTERNAL_TICK_SECRET: secret } }));
 

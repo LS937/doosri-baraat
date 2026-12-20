@@ -55,3 +55,8 @@ next-env.d.ts
 # Private notes for the owner, kept on this machine only
 /docs/how-it-works.md
 /docs/ui-design-brief.md
+
+# Working files from tools (browser screenshots, logs, editor helpers): never pushed or deployed
+/.playwright-mcp/
+/.github/modernize/
+/.claude/
